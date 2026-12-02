@@ -93,7 +93,7 @@ The target is 60 FPS on the specified desktop class; the UI and simulation are r
 
 - No firearms or melee combat — the game is built around evasion, light, noise and doors. This is intentional, but it means there is no combat progression tree.
 - The six sectors are reused across the 30 nights. Objectives and enemy pressure escalate; level geometry does not grow.
-- Save data intentionally does **not** preserve individual door open/locked states or camera damage between sessions — facility memory (counts, trust, discovered rooms, heat) is preserved. Doors re-lock on load.
+- Campaign saves now persist door open/locked state, broken cameras and lifetime pickup counts. Challenge and Endless runs are not checkpointed; settings are stored separately from campaign data.
 - The CCTV feed freezes the world while viewing (it is an interface, not a live second render target).
 - Mobile support is implemented and the layout is responsive, but pointer gestures were not physically tested on a phone. Touch controls must be enabled manually on desktop.
 - All audio is synthesized; it is functional and reactive but not a mixed commercial soundtrack.
@@ -104,6 +104,12 @@ The target is 60 FPS on the specified desktop class; the UI and simulation are r
 ## QA & verification
 
 See [`QA_REPORT.md`](QA_REPORT.md) for the full test matrix, evidence and remaining issues. The game was exercised in a real headless Chrome session against the dev server and the production `dist` build.
+
+Project tracking:
+
+- [`DEVELOPMENT_LOG.md`](DEVELOPMENT_LOG.md) — what changed in each development pass.
+- [`BUG_TRACKER.md`](BUG_TRACKER.md) — fixed, open and accepted issues.
+- [`ROADMAP.md`](ROADMAP.md) — prioritised next work.
 
 ## Screenshots
 

@@ -14,8 +14,23 @@ export function emptyInventory(): InventoryData {
   };
 }
 
+export function zeroInventory(): InventoryData {
+  return {
+    keycardA: 0,
+    keycardB: 0,
+    keycardC: 0,
+    medkit: 0,
+    battery: 0,
+    ration: 0,
+    fuel: 0,
+    decoy: 0,
+    filter: 0
+  };
+}
+
 export class Inventory {
   items: InventoryData = emptyInventory();
+  collected: InventoryData = zeroInventory();
   documents = new Set<string>();
   recordings = new Set<string>();
 
@@ -23,6 +38,7 @@ export class Inventory {
     if (item.startsWith('keycard') && this.items[item] > 0) return false;
     if (item.startsWith('keycard')) this.items[item] = 1;
     else this.items[item] = Math.min(99, this.items[item] + count);
+    this.collected[item] = Math.min(999, this.collected[item] + (item.startsWith('keycard') ? 1 : count));
     return true;
   }
 
@@ -40,6 +56,10 @@ export class Inventory {
     return this.items[item];
   }
 
+  hasCollected(item: ItemId, count = 1): boolean {
+    return this.collected[item] >= count;
+  }
+
   markDoc(id: string): boolean {
     const isNew = !this.documents.has(id);
     this.documents.add(id);
@@ -54,12 +74,20 @@ export class Inventory {
 
   reset(): void {
     this.items = emptyInventory();
+    this.collected = zeroInventory();
     this.documents.clear();
     this.recordings.clear();
   }
 
-  load(data: InventoryData, documents: string[], recordings: string[]): void {
+  load(data: InventoryData, documents: string[], recordings: string[], collected?: Partial<InventoryData>): void {
     this.items = { ...emptyInventory(), ...data };
+    this.collected = { ...zeroInventory(), ...(collected ?? {}) };
+    // Only legacy saves lack lifetime counters: seed them from the current inventory.
+    if (collected === undefined) {
+      for (const key of Object.keys(this.items) as ItemId[]) {
+        if (this.collected[key] < this.items[key]) this.collected[key] = this.items[key];
+      }
+    }
     this.documents = new Set(documents);
     this.recordings = new Set(recordings);
   }

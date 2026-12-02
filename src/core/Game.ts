@@ -466,7 +466,7 @@ export class Game implements WorldHooks {
       alarms: this.alarmTimer > 0 ? 1 : 0,
       challengeTime: this.narrative.mode === 'challenge' ? this.narrative.challengeTimeLeft : undefined,
       endlessWave: this.narrative.mode === 'endless' ? this.narrative.night : undefined,
-      score: this.narrative.score
+      score: this.narrative.mode === 'challenge' ? this.narrative.computeChallengeScore() : this.narrative.mode === 'endless' ? this.narrative.score : undefined
     });
   }
 
@@ -1458,7 +1458,10 @@ export class Game implements WorldHooks {
       },
       alarming: this.alarmTimer > 0,
       elapsed: this.narrative.elapsed,
-      score: this.narrative.score
+      score: this.narrative.score,
+      doorStates: Object.fromEntries([...this.level.doors.values()].map((d) => [d.id, { open: d.open, locked: d.locked }])),
+      camerasBroken: [...this.level.cameras.values()].filter((c) => c.broken).map((c) => c.id),
+      collected: { ...this.inventory.collected }
     };
   }
 
@@ -1468,6 +1471,21 @@ export class Game implements WorldHooks {
     void saves.save(data);
     this.hasSave = true;
     this.saveInfo = `NIGHT ${PAD(this.narrative.night)}`;
+  }
+
+  /** Re-applies door and camera state stored in a save after the level was reset. */
+  private applySavedWorldState(data: SaveData): void {
+    if (data.doorStates && typeof data.doorStates === 'object') {
+      for (const [id, state] of Object.entries(data.doorStates)) {
+        if (!state || typeof state.open !== 'boolean' || typeof state.locked !== 'boolean') continue;
+        this.level.applyDoorState(id, state.open, state.locked);
+      }
+    }
+    if (Array.isArray(data.camerasBroken)) {
+      for (const id of data.camerasBroken) {
+        if (typeof id === 'string') this.level.breakCamera(id, true);
+      }
+    }
   }
 
   private async refreshSaveInfo(): Promise<void> {
@@ -1487,7 +1505,7 @@ export class Game implements WorldHooks {
     }
     this.mode = 'story';
     this.resetRun();
-    this.inventory.load(data.inventory, data.documentsRead, data.recordingsHeard);
+    this.inventory.load(data.inventory, data.documentsRead, data.recordingsHeard, data.collected);
     this.memory = { ...emptyMemory(), ...data.memory };
     this.power.powered = new Set(data.powered);
     this.power.fuel = data.fuel;
@@ -1503,6 +1521,7 @@ export class Game implements WorldHooks {
     this.narrative.elapsed = data.elapsed;
     this.narrative.score = data.score;
     this.rebuildLevel();
+    this.applySavedWorldState(data);
     this.applyPower();
     this.spawnEnemiesForStory();
     this.player.setSpawn(data.player.x, data.player.z, data.player.yaw);
@@ -1625,6 +1644,7 @@ export class Game implements WorldHooks {
   private narrativeContext() {
     return {
       hasItem: (item: ItemId, count = 1) => this.inventory.has(item, count),
+      hasCollected: (item: ItemId, count = 1) => this.inventory.hasCollected(item, count),
       hasDocument: (id: string) => this.inventory.documents.has(id),
       powered: this.power.powered,
       trust: this.narrative.trustVoice,
@@ -1710,6 +1730,8 @@ export class Game implements WorldHooks {
       cameras: () => [...this.level.cameras.values()].map((c) => ({ id: c.id, sector: c.sector, broken: c.broken })),
       doors: () => [...this.level.doors.values()].map((d) => ({ id: d.id, open: d.open, locked: d.locked })),
       docs: () => [...this.inventory.documents],
+      collected: () => ({ ...this.inventory.collected }),
+      audio: () => ({ state: audio.ctx?.state ?? 'none', volume: settings.data.volume }),
       state_: () => ({
         night: this.narrative.night,
         mode: this.mode,

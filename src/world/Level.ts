@@ -540,6 +540,11 @@ export class Level {
     }
     for (const cam of [...this.cameras.values()]) {
       if (cam.id.startsWith('CAM_X')) {
+        cam.group.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (mesh.isMesh) mesh.geometry.dispose();
+        });
+        (cam.lens.material as THREE.Material).dispose();
         this.group.remove(cam.group);
         cam.spec.enabled = false;
         this.interactables.delete(cam.spec.id);
@@ -608,8 +613,25 @@ export class Level {
     door.locked = false;
     this.setDoorLockVisual(door, false);
     door.spec.label = `Open ${door.label} door`;
-    door.spec.sub = 'E';
+    door.spec.sub = '';
     audio.keypadBeep(true);
+  }
+
+  /** Restore a saved door state (used by save/load). */
+  applyDoorState(id: string, open: boolean, locked: boolean): void {
+    const door = this.doors.get(id);
+    if (!door) return;
+    door.locked = !!locked;
+    door.open = !!open && !door.locked;
+    door.angle = door.open ? -Math.PI / 2 : 0;
+    door.targetAngle = door.angle;
+    door.pivot.rotation.y = door.angle;
+    door.collider.active = !door.open;
+    door.countedOpen = false;
+    door.spec.enabled = true;
+    door.spec.label = door.open ? `Close ${door.label} door` : door.locked ? `Locked — ${door.label}` : `Open ${door.label} door`;
+    door.spec.sub = door.locked ? (door.code ? 'Requires access code' : door.keycard ? 'Requires keycard' : 'Sealed') : '';
+    this.setDoorLockVisual(door, door.locked);
   }
 
   private setDoorLockVisual(door: DoorObj, locked: boolean): void {
@@ -1141,7 +1163,7 @@ export class Level {
     this.cameras.set(id, cam);
   }
 
-  breakCamera(id: string): void {
+  breakCamera(id: string, silent = false): void {
     const cam = this.cameras.get(id);
     if (!cam || cam.broken) return;
     cam.broken = true;
@@ -1150,7 +1172,7 @@ export class Level {
     cam.spec.mesh.visible = true;
     const lens = cam.lens;
     (lens.material as THREE.MeshStandardMaterial).emissive?.setHex(0x000000);
-    this.hooks.setObjectiveEvent('camera', id);
+    if (!silent) this.hooks.setObjectiveEvent('camera', id);
   }
 
   addCamera(id: string, x: number, z: number, y: number, yaw: number, sector: SectorId): void {

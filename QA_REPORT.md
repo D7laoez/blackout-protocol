@@ -27,9 +27,9 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 | 15 | Camera sabotage | Camera breaks, alarm and memory increment | CAM_01 broken, camerasDestroyed 1, alert toast + alarm | PASS |
 | 16 | Facility memory — surveillance | Corridor heat spawns a new camera | `seg1` heat 21 → `camerasSpawned:["seg1"]`, `CAM_X1` added | PASS |
 | 17 | Warden AI states | Patrol → suspicion → chase → attack | patrol → chase (suspicion 3.7) → attack → investigate; player HP 100 → 49 in first test | PASS (states) |
-| 18 | Damage balance | Individual hits should not burst-kill | Attack 14–20 dmg, 1.15 s invulnerability, 2.2 s enemy cooldown added; **final damage retest blocked by headless renderer stall** | PARTIAL |
-| 19 | Keycard door | Level B card unlocks Deep Level | Code path uses `hasItem(keycardB)` and `unlockDoor/openDoor`; gate logic inspected, direct test blocked by headless stall | PARTIAL |
-| 20 | Keypad / hidden room | Wrong code denied; 0451 unlocks | UI and submit handler implemented (`handleKeypadSubmit` compares `door.code`); end-to-end UI submit not captured before harness stall | PARTIAL |
+| 18 | Damage balance | Individual hits should not burst-kill | Open-room chase: two hits took HP 100 → 68 in 5 s (≈16 per hit); invulnerability + 2.2 s cooldown held | PASS |
+| 19 | Keycard door | Level B card unlocks Deep Level | `keycardB` added → `door:deep` became `open:true, locked:false` | PASS |
+| 20 | Keypad / hidden room | Wrong code denied; 0451 unlocks | Keypad opened; `0000` → `ACCESS DENIED`, `0451` → door open, `hiddenRoomFound:true` | PASS |
 | 21 | 30-night progression | Nights 1→30 with correct objectives | Automated forced-completion run reached Night 30; objective set `n30a` correct | PASS (structure) |
 | 22 | Ending gates | Containment needs trust; Ascent needs C+deep; Truth needs C+deep+evidence+hidden | No-trust reactor denied; after trust/C/deep/docs all three available; containment and truth endings triggered | PASS |
 | 23 | Challenge success | Cold Start completes, score, best saved | "SCENARIO COMPLETE", score 1954, best 1956, `state:paused` | PASS |
@@ -42,6 +42,10 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 | 30 | Pointer lock | Click captures mouse | Not testable reliably in headless — tab is reset by the harness on pointer-lock acquire | NOT TESTED |
 | 31 | Audio | Web Audio ambient/effects | Audio init on first gesture, no runtime errors observed; no listening verification in headless | PARTIAL |
 | 32 | Performance | Stable 60 FPS target | Headless software renderer is not representative; visual scenes 762×428 rendered. No frame-time benchmark on RTX hardware | NOT TESTED |
+| 33 | Door persistence | Open/unlocked doors survive save + reload | `door:hidden` and `door:deep` both restored `open:true, locked:false` after full reload → CONTINUE | PASS |
+| 34 | Camera persistence | Sabotaged camera stays broken after reload | `CAM_01 broken:true` before save and after reload | PASS |
+| 35 | Collect softlock | “Collect 2 fuel” completes even after fuel is consumed | Added 2 fuel, removed 2, Night 17 objective `n17b` auto-completed from lifetime count (`collected.fuel=3`) | PASS |
+| 36 | Endless score HUD | Score appears only outside story mode | Endless: `#score-label` = `SCORE 00000`, display `block`; story hides it | PASS |
 
 ## Bugs found during testing and fixed
 
@@ -58,13 +62,17 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 11. **Map spoiler** — the hidden observation room was drawn before discovery. Hidden sector now filtered from the map.
 12. **Dead/ending modal close could resume a finished run** — `closeTopModal` now returns to menu when `runEnded`.
 13. **Save objective** — manual save now marks the shelter terminal objective.
+14. **World state not saved** — doors and sabotaged cameras reset on every load. Saves now carry `doorStates` and `camerasBroken`; verified across a full page reload.
+15. **Collect-objective softlock** — a “collect N” night objective checked current inventory, so using the fuel/medkit before that night made it impossible to complete. Inventory now tracks lifetime pickups and objectives use that counter.
+16. **Wardens attacked through thin walls** — chase attacks ignored geometry within 1.35 m. Attacks now require line of sight through the collider set.
+17. **Extra-camera geometry leak** — facility-memory cameras added across runs were removed from the scene without disposing geometry/lens material; reset now disposes them.
+18. **Hidden score in arcade modes** — Endless/Challenge score was in HUD state but never rendered. Added a dedicated HUD score line, visible only outside story mode.
 
 ## Remaining issues / known limitations
 
 - **Pointer lock** cannot be verified in the headless harness; desktop users must click the view once. Recommend manual verification in Chrome/Edge/Firefox.
-- **Audio mix** is procedural and was not auditioned on hardware speakers/headphones during this QA pass.
-- **Damage balance** after the final tuning was not re-measured (harness stalled during the retest). Numbers: 14–20 HP per strike, 2.2 s cooldown, 1.15 s player invulnerability.
-- **Keypad success flow** and **Level B keycard Deep Level flow** were code-reviewed but the final end-to-end UI test was interrupted by the same harness stall. Recommend a manual click-through.
+- **Audio mix** is procedural and was not auditioned on hardware speakers/headphones during this QA pass. The AudioContext stays uninitialised until a real user gesture, so headless `audio().state` reports `none`.
+- **Damage balance** was re-measured in open space (100 → 68 after two hits). The new line-of-sight gate on attacks was verified for normal open-room pursuit; a separate instrumented “attack through a closed door” test was not run because it needs a precise wall placement.
 - **30 nights** was validated structurally by forcing objectives and advancing; it was not played as 30 full manual sessions.
 - **Mobile touch gestures** were tested at layout/state level only.
 - **Performance** on the target RTX 4060 was not benchmarked; only software-rendered headless run was possible.

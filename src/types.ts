@@ -161,6 +161,11 @@ export interface SaveData {
   alarming: boolean;
   elapsed: number;
   score: number;
+  /** Optional in v1 saves — added for door/camera persistence. */
+  doorStates?: Record<string, { open: boolean; locked: boolean }>;
+  camerasBroken?: string[];
+  /** Lifetime pickups, so "collect N" objectives survive consuming the item. */
+  collected?: Partial<Record<ItemId, number>>;
 }
 
 export interface InteractSpec {

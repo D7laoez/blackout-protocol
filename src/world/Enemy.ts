@@ -295,7 +295,7 @@ export class Enemy {
       case 'chase': {
         goal = target.pos.clone();
         desiredSpeed = 4.35;
-        if (playerDist < 1.35 && this.attackCooldown <= 0) {
+        if (playerDist < 1.35 && this.attackCooldown <= 0 && this.hasLineOfSight(target.pos, colliders)) {
           this.attackCooldown = 2.2;
           this.onAttack?.(this);
         }

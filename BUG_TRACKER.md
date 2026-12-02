@@ -1,0 +1,33 @@
+# BUG TRACKER
+
+Status values: **FIXED**, **OPEN**, **ACCEPTED** (intentional limitation), **VERIFY** (needs hardware/manual QA).
+
+| ID | Severity | Area | Issue | Status | Evidence / note |
+|---|---|---|---|---|---|
+| B-001 | High | Interaction | `Map.values()` iterator consumed after first raycast, so no prompts | FIXED | Interactables snapshot in `Player.setInteractables`; doors now open |
+| B-002 | High | Objectives | Pickups emitted `pickup`, objectives listened for `collect` | FIXED | `Level`/`Game` now dispatch `collect` |
+| B-003 | Medium | Objectives | Radio choices did not complete radio objectives | FIXED | `Narrative.applyRadio` + `radio` event |
+| B-004 | High | Cameras | Cameras mounted inside wall, LOS blocked by own wall | FIXED | Moved to z ±2.7; LOS skips collider containing ray origin |
+| B-005 | High | Boot | Loading screen could hang in background tab (rAF throttling) | FIXED | Timers + immediate `boot.done` |
+| B-006 | High | Save | Door/camera state reset on load | FIXED | `doorStates` / `camerasBroken`; verified after reload |
+| B-007 | High | Campaign | “Collect N” could softlock if resource consumed before the night | FIXED | Lifetime `collected` counter; Night 17 fuel test passed |
+| B-008 | Medium | Enemy AI | Chase attacks ignored walls within 1.35 m | FIXED | Attack now requires LOS; open-room chase still damages |
+| B-009 | Low | Memory | Facility-memory cameras leaked geometry on reset | FIXED | Dispose geometries and unique lens material |
+| B-010 | Low | UI | Endless/Challenge score was never rendered | FIXED | `#score-label` in HUD; hidden in story |
+| B-011 | VERIFY | Input | Pointer lock cannot be validated in headless Chrome | OPEN | Needs one manual click on desktop Chrome/Edge/Firefox |
+| B-012 | VERIFY | Audio | Procedural mix not auditioned on hardware | OPEN | AudioContext requires real gesture; check headphones/speakers |
+| B-013 | VERIFY | Campaign | 30 nights validated structurally, not a full manual playthrough | OPEN | Play through late nights after balance changes |
+| B-014 | VERIFY | Mobile | Touch layout/state tested, gestures not physically tested | OPEN | Test on an actual phone/tablet |
+| B-015 | VERIFY | Performance | No frame-time benchmark on RTX 4060 | OPEN | Benchmark Low/High; GPU timing in Chrome |
+| B-016 | ACCEPTED | CCTV | Camera feed freezes simulation while viewing | ACCEPTED | Interface design, not a live render target |
+| B-017 | ACCEPTED | World | Six sectors reused across 30 nights | ACCEPTED | Deliberate scope; escalation via objectives/memory |
+| B-018 | ACCEPTED | Combat | No firearms/melee | ACCEPTED | Stealth/evasion design; prompt allowed no weapons |
+| B-019 | ACCEPTED | Localisation | English UI only | ACCEPTED | No localisation requested |
+| B-020 | Low | QA | No instrumented “attack through a closed door” test | OPEN | Add a wall-placement AI test; LOS gate is in place |
+
+## Next bug-fixing order
+
+1. B-011 / B-012 / B-014 manual hardware checks.
+2. B-013 full late-game balance and save migration replay.
+3. B-020 automated LOS-through-door test.
+4. B-015 performance benchmark, then tune High preset if needed.

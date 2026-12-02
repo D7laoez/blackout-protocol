@@ -138,6 +138,7 @@ canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: 
 #night-label { font-family: var(--font-head); font-size: clamp(13px, 1.6vw, 17px); letter-spacing: 0.26em; color: #eaf6fa; }
 #clock { font-family: var(--font-head); font-size: clamp(22px, 3vw, 30px); letter-spacing: 0.08em; color: var(--accent); line-height: 1.15; }
 #sector-label { font-size: 10px; letter-spacing: 0.3em; color: var(--muted); text-transform: uppercase; margin-top: 2px; }
+#score-label { display: none; font-family: var(--font-head); font-size: 11px; letter-spacing: 0.18em; color: var(--cyan); margin-top: 5px; }
 
 .crosshair {
   position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; transform: translate(-50%, -50%);

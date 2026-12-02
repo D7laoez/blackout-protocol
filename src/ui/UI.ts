@@ -119,6 +119,7 @@ export class UI {
           <div id="night-label">NIGHT 01</div>
           <div id="clock">00:00</div>
           <div id="sector-label">SHELTER</div>
+          <div id="score-label"></div>
         </div>
       </div>
       <div class="crosshair" id="crosshair"></div>
@@ -349,6 +350,16 @@ export class UI {
     }
     const sector = this.root.querySelector('#sector-label');
     if (sector) sector.textContent = s.sector;
+    const score = this.root.querySelector<HTMLElement>('#score-label');
+    if (score) {
+      if (s.mode !== 'story' && s.score !== undefined) {
+        score.textContent = `SCORE ${String(Math.max(0, Math.round(s.score))).padStart(5, '0')}`;
+        score.style.display = 'block';
+      } else {
+        score.textContent = '';
+        score.style.display = 'none';
+      }
+    }
     const objText = this.root.querySelector('#objective-text');
     if (objText) objText.textContent = s.objectiveText;
     const list = this.root.querySelector('#objective-list');

@@ -3,6 +3,7 @@ import { CHALLENGE_BY_ID, ENDINGS, LOW_TRUST_RADIO, NIGHTS, RADIO_CHOICES, type 
 
 export interface NarrativeContext {
   hasItem: (item: ItemId, count?: number) => boolean;
+  hasCollected: (item: ItemId, count?: number) => boolean;
   hasDocument: (id: string) => boolean;
   powered: Set<SectorId>;
   trust: number;
@@ -101,7 +102,7 @@ export class Narrative {
   autoComplete(ctx: NarrativeContext): void {
     for (const o of this.objectives) {
       if (o.done) continue;
-      if (o.type === 'collect' && o.target && ctx.hasItem(o.target as ItemId, o.count ?? 1)) {
+      if (o.type === 'collect' && o.target && ctx.hasCollected(o.target as ItemId, o.count ?? 1)) {
         o.done = true;
         o.progress = o.count ?? 1;
       }

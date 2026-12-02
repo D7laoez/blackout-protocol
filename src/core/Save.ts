@@ -23,15 +23,13 @@ function openDB(): Promise<IDBDatabase> {
 function validate(data: unknown): data is SaveData {
   if (!data || typeof data !== 'object') return false;
   const d = data as Partial<SaveData>;
-  return (
-    d.version === 1 &&
-    typeof d.night === 'number' &&
-    d.night >= 1 &&
-    d.player !== undefined &&
-    d.inventory !== undefined &&
-    d.memory !== undefined &&
-    Array.isArray(d.objectives)
-  );
+  if (!(d.version === 1 && typeof d.night === 'number' && d.night >= 1 && d.player !== undefined && d.inventory !== undefined && d.memory !== undefined && Array.isArray(d.objectives))) {
+    return false;
+  }
+  if (d.doorStates !== undefined && (typeof d.doorStates !== 'object' || d.doorStates === null)) return false;
+  if (d.camerasBroken !== undefined && !Array.isArray(d.camerasBroken)) return false;
+  if (d.collected !== undefined && (typeof d.collected !== 'object' || d.collected === null)) return false;
+  return true;
 }
 
 export class SaveManager {
