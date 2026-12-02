@@ -7,7 +7,11 @@
 - [x] Require line of sight for Warden melee attacks.
 - [x] Show Endless/Challenge score in the HUD.
 - [x] Dispose facility-memory camera resources on reset.
-- [ ] Production build after this pass (`npm run build`).
+- [x] Warden attack wind-up, patrol reversal, point search, close awareness, wall sliding.
+- [x] CC0 Kenney audio bank + Poly Haven roughness map.
+- [x] Arabic/English interface with RTL and translated objectives.
+- [x] Fix Night 30 decision objective.
+- [x] Production build after this pass (`npm run build`).
 - [ ] Push the update to `D7laoez/blackout-protocol`.
 
 ## Next (stability, no new architecture)

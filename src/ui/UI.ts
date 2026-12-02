@@ -3,6 +3,7 @@ import { CHALLENGES, DOC_BY_ID, DOCUMENTS, ENDINGS, type RadioChoice } from '../
 import { CHALLENGE_BY_ID, CHALLENGES as ALL_CHALLENGES } from '../data/lore';
 import { settings } from '../core/Settings';
 import { audio } from '../core/Audio';
+import { setLanguage as setI18nLanguage, tr } from '../i18n';
 
 export interface HudState {
   health: number;
@@ -64,8 +65,12 @@ export class UI {
   private lastChips = '';
   private mapData: MapData | null = null;
 
+  private menuHasSave = false;
+  private menuInfo = '';
+
   constructor(root: HTMLElement) {
     this.root = root;
+    setI18nLanguage(settings.data.language);
     root.innerHTML = this.menuMarkup() + this.hudMarkup() + '<div class="modal hidden" id="modal"></div><div id="cam-overlay"></div>';
     this.menuEl = root.querySelector('#screen-menu');
     this.hudEl = root.querySelector('#hud');
@@ -83,25 +88,25 @@ export class UI {
     return `
     <div class="screen menu-screen" id="screen-menu">
       <div class="menu-top">
-        <div>HALCYON-9 <span class="dot">●</span> EMERGENCY PROTOCOL</div>
-        <div id="menu-save-info">NO LOCAL DATA</div>
+        <div>HALCYON-9 <span class="dot">●</span> ${tr('EMERGENCY PROTOCOL')}</div>
+        <div id="menu-save-info">${tr('NO LOCAL DATA')}</div>
       </div>
       <div class="menu-main">
-        <div class="kicker">SURVIVAL / MYSTERY / 30 NIGHTS</div>
+        <div class="kicker">${tr('SURVIVAL / MYSTERY / 30 NIGHTS')}</div>
         <h1 class="title"><span class="t1">BLACKOUT</span><span class="t2">PROTOCOL</span></h1>
-        <p class="tagline">The lights went out. The facility is still awake.</p>
+        <p class="tagline">${tr('The lights went out. The facility is still awake.')}</p>
         <div class="menu-buttons">
-          <button class="btn primary" data-action="continue" id="btn-continue">CONTINUE <span class="hint" id="continue-hint">NIGHT 01</span></button>
-          <button class="btn" data-action="newgame">NEW GAME <span class="hint">30 NIGHTS</span></button>
-          <button class="btn" data-action="endless">ENDLESS SURVIVAL <span class="hint">5 WAVES</span></button>
-          <button class="btn" data-action="challenges">CHALLENGES <span class="hint">03</span></button>
-          <button class="btn" data-action="settings">SETTINGS</button>
-          <button class="btn" data-action="credits">CREDITS</button>
+          <button class="btn primary" data-action="continue" id="btn-continue">${tr('CONTINUE')} <span class="hint" id="continue-hint">NIGHT 01</span></button>
+          <button class="btn" data-action="newgame">${tr('NEW GAME')} <span class="hint">${tr('30 NIGHTS')}</span></button>
+          <button class="btn" data-action="endless">${tr('ENDLESS SURVIVAL')} <span class="hint">${tr('5 WAVES')}</span></button>
+          <button class="btn" data-action="challenges">${tr('CHALLENGES')} <span class="hint">03</span></button>
+          <button class="btn" data-action="settings">${tr('SETTINGS')}</button>
+          <button class="btn" data-action="credits">${tr('CREDITS')}</button>
         </div>
       </div>
       <div class="menu-bottom">
-        <div class="sound"><span class="bars"><i></i><i></i><i></i></span> AUDIO RECOMMENDED <span style="opacity:.35">// V1.0</span></div>
-        <div>CLICK TO CAPTURE MOUSE <span style="opacity:.35">//</span> ESC TO PAUSE</div>
+        <div class="sound"><span class="bars"><i></i><i></i><i></i></span> ${tr('AUDIO RECOMMENDED')} <span style="opacity:.35">// V1.0</span></div>
+        <div>${tr('CLICK TO CAPTURE MOUSE')} <span style="opacity:.35">//</span> ${tr('ESC TO PAUSE')}</div>
       </div>
     </div>`;
   }
@@ -111,7 +116,7 @@ export class UI {
     <div id="hud" class="hidden">
       <div class="hud-top">
         <div class="objective-panel">
-          <div class="o-label">CURRENT OBJECTIVE</div>
+          <div class="o-label">${tr('CURRENT OBJECTIVE')}</div>
           <div id="objective-text">—</div>
           <div id="objective-list"></div>
         </div>
@@ -139,10 +144,10 @@ export class UI {
       </div>
       <div class="hud-bottom-right">
         <div class="inv-chips" id="inv-chips"></div>
-        <div class="controls-hint">WASD MOVE · E USE · F LIGHT · G DECOY · H MEDKIT · O FILTER · I INV · Q DOCS · M MAP · ESC PAUSE</div>
+        <div class="controls-hint">${tr('WASD MOVE · E USE · F LIGHT · G DECOY · H MEDKIT · O FILTER · I INV · Q DOCS · M MAP · ESC PAUSE')}</div>
       </div>
       <div id="subtitles"></div>
-      <div id="radio-toast"><div class="r-label">CHANNEL 3</div><div id="radio-toast-text"></div></div>
+      <div id="radio-toast"><div class="r-label">${tr('CHANNEL 3')}</div><div id="radio-toast-text"></div></div>
       <div id="toast-stack"></div>
       <div id="damage-vignette"></div>
       <div class="touch-ui" id="touch-ui">
@@ -187,6 +192,11 @@ export class UI {
           settings.data.quality = action.replace('set-quality-', '') as 'low' | 'medium' | 'high';
           settings.save();
           this.refreshSettings();
+        } else if (action.startsWith('set-language-')) {
+          settings.data.language = action.endsWith('-ar') ? 'ar' : 'en';
+          settings.save();
+          this.applyLanguage();
+          this.showSettings();
         } else if (action === 'settings-reset') {
           settings.data.sensitivity = 1;
           settings.data.volume = 0.8;
@@ -278,13 +288,37 @@ export class UI {
     this.hideHud();
     this.closeModal();
     this.setCameraFeed(false);
+    this.menuHasSave = hasSave;
+    this.menuInfo = info;
     this.menuEl?.classList.remove('hidden');
+    this.applyMenuState();
+  }
+
+  private applyMenuState(): void {
     const cont = this.root.querySelector('#btn-continue') as HTMLButtonElement | null;
-    if (cont) cont.disabled = !hasSave;
+    if (cont) cont.disabled = !this.menuHasSave;
     const infoEl = this.root.querySelector('#menu-save-info');
-    if (infoEl) infoEl.textContent = hasSave ? info : 'NO LOCAL DATA';
+    if (infoEl) infoEl.textContent = this.menuHasSave ? this.menuInfo : tr('NO LOCAL DATA');
     const hint = this.root.querySelector('#continue-hint');
-    if (hint) hint.textContent = hasSave ? info : 'NO SAVE';
+    if (hint) hint.textContent = this.menuHasSave ? this.menuInfo : tr('NO SAVE');
+  }
+
+  /** Applies the saved language to the document, menu and static HUD labels. */
+  applyLanguage(): void {
+    setI18nLanguage(settings.data.language);
+    if (this.menuEl) {
+      const wasHidden = this.menuEl.classList.contains('hidden');
+      this.menuEl.outerHTML = this.menuMarkup();
+      this.menuEl = this.root.querySelector('#screen-menu');
+      if (wasHidden) this.menuEl?.classList.add('hidden');
+      this.applyMenuState();
+    }
+    const oLabel = this.root.querySelector('.o-label');
+    if (oLabel) oLabel.textContent = tr('CURRENT OBJECTIVE');
+    const controls = this.root.querySelector('.controls-hint');
+    if (controls) controls.textContent = tr('WASD MOVE · E USE · F LIGHT · G DECOY · H MEDKIT · O FILTER · I INV · Q DOCS · M MAP · ESC PAUSE');
+    const radio = this.root.querySelector('#radio-toast .r-label');
+    if (radio) radio.textContent = tr('CHANNEL 3');
   }
 
   hideMenu(): void {
@@ -324,24 +358,24 @@ export class UI {
     this.setBar('oxygen', s.oxygen);
     const light = this.root.querySelector('#status-light');
     if (light) {
-      light.textContent = s.flashlightOn ? 'LIGHT ON' : 'LIGHT OFF';
+      light.textContent = tr(s.flashlightOn ? 'LIGHT ON' : 'LIGHT OFF');
       light.classList.toggle('on', s.flashlightOn);
     }
     const hunger = this.root.querySelector<HTMLElement>('#status-hunger');
     if (hunger) {
-      hunger.textContent = s.hunger < 25 ? 'STARVING' : s.hunger < 60 ? 'HUNGRY' : 'FED';
+      hunger.textContent = s.hunger < 25 ? tr('STARVING') : s.hunger < 60 ? tr('HUNGRY') : tr('FED');
       hunger.style.color = s.hunger < 25 ? 'var(--danger)' : '';
     }
     const alarm = this.root.querySelector<HTMLElement>('#status-alarm');
     if (alarm) {
-      alarm.textContent = s.alarms > 0 ? 'ALERT' : 'QUIET';
+      alarm.textContent = s.alarms > 0 ? tr('ALERT') : tr('QUIET');
       alarm.style.color = s.alarms > 0 ? 'var(--danger)' : '';
     }
     const nightLabel = this.root.querySelector('#night-label');
     if (nightLabel) {
-      if (s.mode === 'story') nightLabel.textContent = `NIGHT ${String(s.night).padStart(2, '0')} / 30`;
-      else if (s.mode === 'endless') nightLabel.textContent = `WAVE ${String(s.night).padStart(2, '0')} / 05`;
-      else nightLabel.textContent = 'CHALLENGE';
+      if (s.mode === 'story') nightLabel.textContent = `${tr('NIGHT')} ${String(s.night).padStart(2, '0')} / 30`;
+      else if (s.mode === 'endless') nightLabel.textContent = `${tr('WAVE')} ${String(s.night).padStart(2, '0')} / 05`;
+      else nightLabel.textContent = tr('CHALLENGE');
     }
     const clock = this.root.querySelector<HTMLElement>('#clock');
     if (clock) {
@@ -349,11 +383,11 @@ export class UI {
       clock.style.color = s.challengeTime !== undefined && s.challengeTime < 30 ? 'var(--danger)' : '';
     }
     const sector = this.root.querySelector('#sector-label');
-    if (sector) sector.textContent = s.sector;
+    if (sector) sector.textContent = tr(s.sector);
     const score = this.root.querySelector<HTMLElement>('#score-label');
     if (score) {
       if (s.mode !== 'story' && s.score !== undefined) {
-        score.textContent = `SCORE ${String(Math.max(0, Math.round(s.score))).padStart(5, '0')}`;
+        score.textContent = `${tr('SCORE')} ${String(Math.max(0, Math.round(s.score))).padStart(5, '0')}`;
         score.style.display = 'block';
       } else {
         score.textContent = '';
@@ -361,13 +395,13 @@ export class UI {
       }
     }
     const objText = this.root.querySelector('#objective-text');
-    if (objText) objText.textContent = s.objectiveText;
+    if (objText) objText.textContent = tr(s.objectiveText);
     const list = this.root.querySelector('#objective-list');
     if (list) {
       const html = s.objectives
         .map((o) => {
           const progress = o.count && o.count > 1 && o.type === 'survive' ? ` (${Math.floor(o.progress ?? 0)}/${o.count}s)` : o.count && o.count > 1 ? ` (${Math.min(o.progress ?? 0, o.count)}/${o.count})` : '';
-          return `<div class="${o.done ? 'done' : ''}">${o.done ? '✓' : '›'} ${this.escape(o.text)}${progress}</div>`;
+          return `<div class="${o.done ? 'done' : ''}">${o.done ? '✓' : '›'} ${this.escape(tr(o.text))}${progress}</div>`;
         })
         .join('');
       if (html !== this.lastObjective) {
@@ -384,6 +418,8 @@ export class UI {
       }
     }
     document.body.classList.toggle('alarm', s.alarms > 0);
+    const vig = this.root.querySelector('#damage-vignette');
+    if (vig) vig.classList.toggle('critical', s.health < 30);
   }
 
   private formatTime(sec: number): string {
@@ -490,15 +526,15 @@ export class UI {
   showPause(canSave: boolean): void {
     const body = `
       <div class="pause-wrap">
-        <button class="btn primary" data-action="resume">RESUME</button>
-        <button class="btn" data-action="manual-save" ${canSave ? '' : 'disabled'}>SAVE STATE <span class="hint">CHECKPOINT</span></button>
-        <button class="btn" data-action="settings">SETTINGS</button>
-        <button class="btn" data-action="controls">CONTROLS</button>
-        <button class="btn" data-action="abandon">ABANDON RUN</button>
+        <button class="btn primary" data-action="resume">${tr('RESUME')}</button>
+        <button class="btn" data-action="manual-save" ${canSave ? '' : 'disabled'}>${tr('SAVE STATE')} <span class="hint">${tr('CHECKPOINT')}</span></button>
+        <button class="btn" data-action="settings">${tr('SETTINGS')}</button>
+        <button class="btn" data-action="controls">${tr('CONTROLS')}</button>
+        <button class="btn" data-action="abandon">${tr('ABANDON RUN')}</button>
       </div>
       <div class="divider"></div>
-      <div class="panel-note">The facility remembers. Doors you leave open, cameras you break and conversations you ignore are stored in the facility state and change how it hunts you.</div>`;
-    this.modal('PAUSED', 'HALCYON-9 // SIMULATION SUSPENDED', body, '');
+      <div class="panel-note">${tr('The facility remembers. Doors you leave open, cameras you break and conversations you ignore are stored in the facility state and change how it hunts you.')}</div>`;
+    this.modal(tr('PAUSED'), tr('HALCYON-9 // SIMULATION SUSPENDED'), body, '');
     this.modalKey = 'pause';
   }
 
@@ -521,10 +557,10 @@ export class UI {
       ['POINTER LOCK', 'Click the game view to capture the mouse']
     ];
     this.modal(
-      'CONTROLS',
-      'FIELD MANUAL',
-      `<div class="stat-grid">${rows.map(([k, v]) => `<div class="stat-cell"><div class="k">${this.escape(k)}</div><div class="v" style="font-size:12px">${this.escape(v)}</div></div>`).join('')}</div>`,
-      `<button class="btn" data-action="resume">BACK</button>`
+      tr('CONTROLS'),
+      tr('FIELD MANUAL'),
+      `<div class="stat-grid">${rows.map(([k, v]) => `<div class="stat-cell"><div class="k">${this.escape(tr(k))}</div><div class="v" style="font-size:12px">${this.escape(tr(v))}</div></div>`).join('')}</div>`,
+      `<button class="btn" data-action="resume">${tr('BACK')}</button>`
     );
     this.modalKey = 'controls';
   }
@@ -533,48 +569,55 @@ export class UI {
     const s = settings.data;
     const body = `
       <div class="setting-row">
-        <div class="lab">MOUSE SENSITIVITY <span class="hint">Camera speed</span></div>
+        <div class="lab">${tr('MOUSE SENSITIVITY')} <span class="hint">${tr('Camera speed')}</span></div>
         <div><input type="range" min="0.2" max="2.4" step="0.05" value="${s.sensitivity}" data-setting="sensitivity" /><div class="panel-note" id="lbl-sensitivity">${s.sensitivity.toFixed(2)}×</div></div>
       </div>
       <div class="setting-row">
-        <div class="lab">MASTER VOLUME <span class="hint">Ambient, effects and radio</span></div>
+        <div class="lab">${tr('MASTER VOLUME')} <span class="hint">${tr('Ambient, effects and radio')}</span></div>
         <div><input type="range" min="0" max="1" step="0.05" value="${s.volume}" data-setting="volume" /><div class="panel-note" id="lbl-volume">${Math.round(s.volume * 100)}%</div></div>
       </div>
       <div class="setting-row">
-        <div class="lab">GRAPHICS QUALITY <span class="hint">Render resolution and effects</span></div>
+        <div class="lab">${tr('GRAPHICS QUALITY')} <span class="hint">${tr('Render resolution and effects')}</span></div>
         <div class="seg">
           ${(['low', 'medium', 'high'] as const).map((q) => `<button class="${s.quality === q ? 'on' : ''}" data-action="set-quality-${q}">${q.toUpperCase()}</button>`).join('')}
         </div>
       </div>
       <div class="setting-row">
-        <div class="lab">RESOLUTION SCALE <span class="hint">Lower for weak GPUs</span></div>
+        <div class="lab">${tr('RESOLUTION SCALE')} <span class="hint">${tr('Lower for weak GPUs')}</span></div>
         <div><input type="range" min="0.5" max="1" step="0.05" value="${s.resolutionScale}" data-setting="resolution" /><div class="panel-note" id="lbl-resolution">${Math.round(s.resolutionScale * 100)}%</div></div>
       </div>
       <div class="setting-row">
-        <div class="lab">FIELD OF VIEW <span class="hint">Camera lens</span></div>
+        <div class="lab">${tr('FIELD OF VIEW')} <span class="hint">${tr('Camera lens')}</span></div>
         <div><input type="range" min="60" max="90" step="1" value="${s.fov}" data-setting="fov" /><div class="panel-note" id="lbl-fov">${s.fov}°</div></div>
       </div>
       <div class="setting-row">
-        <div class="lab">DYNAMIC SHADOWS <span class="hint">Flashlight shadows</span></div>
+        <div class="lab">${tr('DYNAMIC SHADOWS')} <span class="hint">${tr('Flashlight shadows')}</span></div>
         <div><input type="checkbox" data-setting="shadows" ${s.shadows ? 'checked' : ''} /></div>
       </div>
       <div class="setting-row">
-        <div class="lab">INVERT Y <span class="hint">Mouse look</span></div>
+        <div class="lab">${tr('INVERT Y')} <span class="hint">${tr('Mouse look')}</span></div>
         <div><input type="checkbox" data-setting="invertY" ${s.invertY ? 'checked' : ''} /></div>
       </div>
       <div class="setting-row">
-        <div class="lab">HEAD BOB <span class="hint">Camera movement</span></div>
+        <div class="lab">${tr('HEAD BOB')} <span class="hint">${tr('Camera movement')}</span></div>
         <div><input type="checkbox" data-setting="headBob" ${s.headBob ? 'checked' : ''} /></div>
       </div>
       <div class="setting-row">
-        <div class="lab">SUBTITLES <span class="hint">Radio and voice</span></div>
+        <div class="lab">${tr('SUBTITLES')} <span class="hint">${tr('Radio and voice')}</span></div>
         <div><input type="checkbox" data-setting="subtitles" ${s.subtitles ? 'checked' : ''} /></div>
       </div>
       <div class="setting-row">
-        <div class="lab">TOUCH CONTROLS <span class="hint">Virtual joystick</span></div>
+        <div class="lab">${tr('TOUCH CONTROLS')} <span class="hint">${tr('Virtual joystick')}</span></div>
         <div><input type="checkbox" data-setting="touch" ${s.touch ? 'checked' : ''} /></div>
+      </div>
+      <div class="setting-row">
+        <div class="lab">${tr('LANGUAGE')} <span class="hint">${tr('Interface language')}</span></div>
+        <div class="seg">
+          <button class="${s.language === 'en' ? 'on' : ''}" data-action="set-language-en">ENGLISH</button>
+          <button class="${s.language === 'ar' ? 'on' : ''}" data-action="set-language-ar">العربية</button>
+        </div>
       </div>`;
-    this.modal('SETTINGS', 'SYSTEM CONFIGURATION', body, `<button class="btn" data-action="settings-reset">RESET DEFAULTS</button><button class="btn primary" data-action="close-modal">CLOSE</button>`);
+    this.modal(tr('SETTINGS'), tr('SYSTEM CONFIGURATION'), body, `<button class="btn" data-action="settings-reset">${tr('RESET DEFAULTS')}</button><button class="btn primary" data-action="close-modal">${tr('CLOSE')}</button>`);
     this.modalKey = 'settings';
   }
 
@@ -602,7 +645,7 @@ export class UI {
   showCredits(): void {    const body = `
       <div class="credits-body">
         <h3>BLACKOUT PROTOCOL</h3>
-        <p>A browser survival thriller. Built with Three.js and TypeScript.<br/>No external models, textures or audio — every asset is generated in code.</p>
+        <p>A browser survival thriller. Built with Three.js and TypeScript.<br/>Facility geometry, textures and UI are generated in code. Footstep, door and impact sounds are CC0 recordings by Kenney (kenney.nl).</p>
         <h3>DESIGN & ENGINEERING</h3>
         <p>Procedural facility architecture<br/>Facility-memory system<br/>Stealth AI with hearing, sight and investigation<br/>Web Audio synthesis</p>
         <h3>CONTENT</h3>
@@ -893,8 +936,8 @@ export class UI {
   }
 
   showRadioReply(text: string): void {
-    const body = `<div class="radio-box"><div class="radio-who">CHANNEL 3</div><div class="radio-line" style="white-space:pre-wrap">${this.escape(text)}</div></div>`;
-    this.modal('CHANNEL 3', 'REPLY RECEIVED', body, `<button class="btn primary" data-action="resume">SIGN OFF</button>`);
+    const body = `<div class="radio-box"><div class="radio-who">${tr('CHANNEL 3')}</div><div class="radio-line" style="white-space:pre-wrap">${this.escape(text)}</div></div>`;
+    this.modal(tr('CHANNEL 3'), tr('REPLY RECEIVED'), body, `<button class="btn primary" data-action="resume">${tr('SIGN OFF')}</button>`);
     this.modalKey = 'radio-reply';
   }
 
@@ -910,17 +953,17 @@ export class UI {
 
   showDeath(stats: StatLine[], canRetry: boolean): void {
     const body = `<div class="death-screen">
-      <div class="death-title">SIGNAL LOST</div>
-      <div class="death-sub">HALCYON-9 // SUBJECT TERMINATED</div>
+      <div class="death-title">${tr('SIGNAL LOST')}</div>
+      <div class="death-sub">${tr('HALCYON-9 // SUBJECT TERMINATED')}</div>
       <div class="divider"></div>
       <div class="stat-grid" style="max-width:520px;margin:0 auto">${stats.map((s) => `<div class="stat-cell"><div class="k">${this.escape(s.k)}</div><div class="v">${this.escape(s.v)}</div></div>`).join('')}</div>
-      <p class="panel-note" style="margin-top:18px">The facility logs your death. It does not mourn.</p>
+      <p class="panel-note" style="margin-top:18px">${tr('The facility logs your death. It does not mourn.')}</p>
     </div>`;
     this.modal(
-      'DEAD',
-      'SIGNAL LOST',
+      tr('DEAD'),
+      tr('SIGNAL LOST'),
       body,
-      `${canRetry ? '<button class="btn primary" data-action="retry">LOAD CHECKPOINT</button>' : ''}<button class="btn" data-action="menu">RETURN TO MENU</button>`
+      `${canRetry ? `<button class="btn primary" data-action="retry">${tr('LOAD CHECKPOINT')}</button>` : ''}<button class="btn" data-action="menu">${tr('RETURN TO MENU')}</button>`
     );
     this.modalKey = 'death';
   }
@@ -931,21 +974,21 @@ export class UI {
       <div class="ending-title">${this.escape(e.title)}</div>
       <div class="ending-text">${this.escape(e.text)}</div>
       <div class="ending-stats stat-grid">${stats.map((s) => `<div class="stat-cell"><div class="k">${this.escape(s.k)}</div><div class="v">${this.escape(s.v)}</div></div>`).join('')}</div>`;
-    this.modal('ENDING', 'HALCYON-9 // FINAL RECORD', body, `<button class="btn primary" data-action="menu">CLOSE FILE</button>`);
+    this.modal(tr('ENDING'), tr('HALCYON-9 // FINAL RECORD'), body, `<button class="btn primary" data-action="menu">${tr('CLOSE FILE')}</button>`);
     this.modalKey = 'ending';
     this.hideHud();
   }
 
   showChallengeResult(success: boolean, score: number, best: number, lines: string[]): void {
-    const body = `<div class="report-title" style="color:${success ? 'var(--ok)' : 'var(--danger)'}">${success ? 'SCENARIO COMPLETE' : 'SCENARIO FAILED'}</div>
-      <div class="report-sub">${success ? 'ALL OBJECTIVES MET' : 'OBJECTIVE TIMED OUT OR COMPROMISED'}</div>
-      <div class="report-list">${lines.map((l) => `<div class="report-line"><span class="tag">RUN</span><span>${this.escape(l)}</span></div>`).join('')}</div>
+    const body = `<div class="report-title" style="color:${success ? 'var(--ok)' : 'var(--danger)'}">${tr(success ? 'SCENARIO COMPLETE' : 'SCENARIO FAILED')}</div>
+      <div class="report-sub">${tr(success ? 'ALL OBJECTIVES MET' : 'OBJECTIVE TIMED OUT OR COMPROMISED')}</div>
+      <div class="report-list">${lines.map((l) => `<div class="report-line"><span class="tag">${tr('RUN')}</span><span>${this.escape(l)}</span></div>`).join('')}</div>
       <div class="divider"></div>
       <div class="stat-grid">
-        <div class="stat-cell"><div class="k">SCORE</div><div class="v">${score}</div></div>
-        <div class="stat-cell"><div class="k">BEST</div><div class="v">${best}</div></div>
+        <div class="stat-cell"><div class="k">${tr('SCORE')}</div><div class="v">${score}</div></div>
+        <div class="stat-cell"><div class="k">${tr('BEST')}</div><div class="v">${best}</div></div>
       </div>`;
-    this.modal('CHALLENGE', 'SIMULATION RESULT', body, `<button class="btn primary" data-action="menu">RETURN TO MENU</button>`);
+    this.modal(tr('CHALLENGE'), tr('SIMULATION RESULT'), body, `<button class="btn primary" data-action="menu">${tr('RETURN TO MENU')}</button>`);
     this.modalKey = 'challenge-result';
   }
 

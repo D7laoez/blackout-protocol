@@ -1,4 +1,5 @@
 export type Quality = 'low' | 'medium' | 'high';
+export type Language = 'en' | 'ar';
 
 export interface SettingsData {
   sensitivity: number;
@@ -11,6 +12,7 @@ export interface SettingsData {
   touch: boolean;
   subtitles: boolean;
   headBob: boolean;
+  language: Language;
 }
 
 const KEY = 'blackout_protocol_settings_v1';
@@ -25,7 +27,8 @@ const DEFAULTS: SettingsData = {
   invertY: false,
   touch: false,
   subtitles: true,
-  headBob: true
+  headBob: true,
+  language: 'en'
 };
 
 export class Settings {
@@ -39,6 +42,7 @@ export class Settings {
         const parsed = JSON.parse(raw) as Partial<SettingsData>;
         this.data = { ...DEFAULTS, ...parsed };
         if (!['low', 'medium', 'high'].includes(this.data.quality)) this.data.quality = 'high';
+        if (this.data.language !== 'ar' && this.data.language !== 'en') this.data.language = 'en';
         if (typeof navigator !== 'undefined' && /Mobi|Android/i.test(navigator.userAgent)) this.data.touch = true;
       } else if (typeof navigator !== 'undefined' && /Mobi|Android/i.test(navigator.userAgent)) {
         this.data.touch = true;

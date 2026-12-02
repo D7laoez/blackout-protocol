@@ -25,6 +25,7 @@ export interface DoorObj {
   label: string;
   spec: InteractSpec;
   countedOpen: boolean;
+  creakPlayed: boolean;
   statusLight: THREE.Mesh;
 }
 
@@ -87,6 +88,8 @@ export class Level {
   playerYaw = -Math.PI / 2;
   patrols: Record<string, Array<[number, number]>>;
   hiddenRects: Array<{ x1: number; z1: number; x2: number; z2: number }> = [];
+  private flickerTime = 0;
+  private flickerSector: SectorId | null = null;
   private dust: THREE.Points | null = null;
   private dustBase: Float32Array | null = null;
   private time = 0;
@@ -488,6 +491,7 @@ export class Level {
       label,
       spec,
       countedOpen: false,
+      creakPlayed: false,
       statusLight: status
     };
     spec.onUse = () => this.useDoor(door);
@@ -528,6 +532,7 @@ export class Level {
       door.pivot.rotation.y = 0;
       door.collider.active = true;
       door.countedOpen = false;
+      door.creakPlayed = false;
       const locked = door.locked;
       door.spec.enabled = true;
       door.spec.label = locked ? `Locked — ${door.label}` : `Open ${door.label} door`;
@@ -563,6 +568,7 @@ export class Level {
       door.open = false;
       door.targetAngle = 0;
       door.collider.active = true;
+      door.creakPlayed = false;
       door.spec.label = door.locked ? `Locked — ${door.label}` : `Open ${door.label} door`;
       audio.door(false);
       this.hooks.message(`Closed ${door.label.toLowerCase()} door`);
@@ -600,6 +606,7 @@ export class Level {
     door.open = true;
     door.targetAngle = -Math.PI / 2;
     door.collider.active = false;
+    door.creakPlayed = false;
     door.spec.label = `Close ${door.label} door`;
     audio.door(true);
     this.setDoorLockVisual(door, false);
@@ -628,6 +635,7 @@ export class Level {
     door.pivot.rotation.y = door.angle;
     door.collider.active = !door.open;
     door.countedOpen = false;
+    door.creakPlayed = true;
     door.spec.enabled = true;
     door.spec.label = door.open ? `Close ${door.label} door` : door.locked ? `Locked — ${door.label}` : `Open ${door.label} door`;
     door.spec.sub = door.locked ? (door.code ? 'Requires access code' : door.keycard ? 'Requires keycard' : 'Sealed') : '';
@@ -1823,6 +1831,12 @@ export class Level {
 
   /* ---------- runtime ---------- */
 
+  /** Briefly destabilises the work lights in one sector (used by ambient electrical events). */
+  triggerFlicker(sector: SectorId, duration = 0.9): void {
+    this.flickerSector = sector;
+    this.flickerTime = duration;
+  }
+
   update(dt: number, playerPos: THREE.Vector3): void {
     this.time += dt;
     // doors
@@ -1831,6 +1845,10 @@ export class Level {
       if (Math.abs(diff) > 0.001) {
         door.angle += diff * Math.min(1, dt * 5.5);
         door.pivot.rotation.y = door.angle;
+        if (!door.creakPlayed && Math.abs(door.angle) > 0.32) {
+          door.creakPlayed = true;
+          audio.doorCreak();
+        }
       }
       if (door.open) {
         const d = Math.hypot(playerPos.x - door.pivot.position.x, playerPos.z - door.pivot.position.z);
@@ -1854,8 +1872,12 @@ export class Level {
       let factor = 0.86 + Math.sin(t) * 0.1 + Math.sin(t * 3.7) * 0.04;
       if (Math.sin(t * 0.7) > 0.993) factor *= 0.25;
       if (Math.sin(t * 1.9 + 2) > 0.999) factor *= 0.1;
+      if (this.flickerTime > 0 && this.flickerSector === lamp.sector) {
+        factor *= Math.sin(this.time * 74 + lamp.phase) > 0 ? 0.18 : 1;
+      }
       lamp.light.intensity = (powered ? lamp.onIntensity : lamp.offIntensity) * factor;
     }
+    if (this.flickerTime > 0) this.flickerTime = Math.max(0, this.flickerTime - dt);
     // camera sweep visual
     for (const cam of this.cameras.values()) {
       if (!cam.broken) cam.group.rotation.y = cam.yaw + Math.sin(this.time * 0.35 + cam.pos.x) * 0.5;

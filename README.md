@@ -48,6 +48,10 @@ Deploy: upload the contents of `dist/` to any static host (Nginx, GitHub Pages, 
 
 Touch devices: virtual joystick (left), touch-look zone (right), plus Use / Light / Map / Crouch / Run / Jump / Inventory / Docs buttons. Enable under **Settings → Touch Controls** (auto-enabled on mobile user agents).
 
+## Language / اللغة
+
+Open **Settings → Language** and choose **English** or **العربية**. The document switches to RTL, the system font stack switches to an Arabic-capable face, and the menu, HUD, objectives, sector names, settings, pause/death/ending shells and score screens are translated. The choice is stored with the other settings. Story documents, radio dialogue and night prose remain in English in this build.
+
 ## Modes
 
 - **Story — 30 nights.** A data-driven campaign that unlocks the facility sector by sector. Objectives range from restoring power and recovering keycards to reading the truth and surviving manhunts. Three endings are gated by real decisions: containment, ascent, and broadcast.
@@ -59,10 +63,12 @@ Touch devices: virtual joystick (left), touch-look zone (right), plus Use / Ligh
 - **First-person controller** — acceleration, collision/slide, sprint, crouch, jump, head bob, interaction raycast + proximity assist, flashlight shadows.
 - **Survival** — health, stamina, flashlight battery, oxygen in the Deep Level, hunger, fatigue, medkits, rations, filters, decoys.
 - **Power grid** — generator fuel, three routed sectors maximum, load shedding, lights and cameras per sector, emergency red vs. work lighting.
-- **Stealth AI (Wardens)** — patrol routes, field-of-view vision, line-of-sight, hearing, suspicion, investigation, search, pursuit, lost-target search, return to patrol, collision-aware movement, attack recovery.
+- **Stealth AI (Wardens)** — patrol routes that reverse and scan at waypoints, field-of-view vision, line-of-sight, hearing with a listen pause, suspicion, investigation, multi-point search sweeps, pursuit, lost-target search, return to patrol, collision-aware wall sliding, close-range awareness, and a visible/audible attack wind-up before damage.
 - **Facility Remembers** — corridor heat spawns new cameras; restores make Wardens faster; doors left open trigger shelter sweeps; destroyed cameras blind surveillance but raise alarms; radio answers/ignores change trust and available endings. The memory is saved in the campaign state.
-- **Persistent save** — versioned IndexedDB save with validation and a localStorage fallback; autosave on new nights/objectives + manual shelter terminal.
+- **Immersion** — CC0 footstep/door/impact recordings layered with procedural ambience, randomised footsteps per surface, door creak during the swing, electrical light flicker events, radio static, sparking panels, low-health pulse and a hard damage vignette.
+- **Persistent save** — versioned IndexedDB save with validation and a localStorage fallback; autosave on new nights/objectives + manual shelter terminal. Door/camera state and lifetime pickups persist.
 - **Narrative** — 10 recoverable documents, 2 audio tapes, channel-3 radio decisions, 30 night briefings, 3 endings.
+- **Bilingual interface** — English and Arabic UI with RTL layout, translated HUD, objectives, sector names, settings, pause/death/ending shells and score screens. Choose **Settings → Language**. Story documents and radio dialogue remain in English in this build.
 - **Security interface** — CCTV terminal with live camera feeds (switch cameras 1–6, Esc to exit), door/terminal interactions.
 - **Facility map** — sector schematic, doors, cameras, Wardens and player heading; the hidden observation room only appears after discovery.
 
@@ -94,11 +100,13 @@ The target is 60 FPS on the specified desktop class; the UI and simulation are r
 - No firearms or melee combat — the game is built around evasion, light, noise and doors. This is intentional, but it means there is no combat progression tree.
 - The six sectors are reused across the 30 nights. Objectives and enemy pressure escalate; level geometry does not grow.
 - Campaign saves now persist door open/locked state, broken cameras and lifetime pickup counts. Challenge and Endless runs are not checkpointed; settings are stored separately from campaign data.
+- Arabic UI is complete for the interface and objectives; story documents/radio prose are English-only in this build.
+- Audio uses a curated CC0 sample bank (20 OGG files, ~240 KB) plus procedural synthesis; the samples load asynchronously and fall back to synthesis if unavailable. The floor roughness map is a 1K CC0 Poly Haven JPEG (~783 KB).
 - The CCTV feed freezes the world while viewing (it is an interface, not a live second render target).
 - Mobile support is implemented and the layout is responsive, but pointer gestures were not physically tested on a phone. Touch controls must be enabled manually on desktop.
-- All audio is synthesized; it is functional and reactive but not a mixed commercial soundtrack.
-- Procedural visuals reach a coherent industrial-horror look, not AAA photoreal fidelity. Textures are 256px and generated in code.
-- The game UI is English only.
+- All ambience is synthesized; footsteps, doors and impacts are CC0 recordings layered under it. It is functional and reactive but not a mixed commercial soundtrack.
+- Procedural visuals reach a coherent industrial-horror look, not AAA photoreal fidelity. Most textures are 256px and generated in code; the floor roughness map is a 1K external CC0 image.
+- Interface is Arabic/English; story prose and documents are English-only in this build.
 - Save slots: one campaign slot plus local best-score records for challenges.
 
 ## QA & verification
@@ -118,4 +126,7 @@ Project tracking:
 ## Credits
 
 Design and engineering: procedural Three.js game built for this project.
+
+Footstep, door and impact sounds are CC0 recordings by [Kenney](https://kenney.nl/) (Impact Sounds and RPG Audio packs). See `public/assets/audio/ATTRIBUTION.md` for the exact files and licenses. All other audio, geometry, textures and UI are generated at runtime.
+
 All facility names, characters and events are fictional.

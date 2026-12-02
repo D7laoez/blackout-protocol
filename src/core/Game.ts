@@ -23,6 +23,7 @@ import { PowerSystem, MAX_POWERED } from '../systems/Power';
 import { Narrative } from '../systems/Narrative';
 import { UI, type MapData, type ReportLine, type StatLine } from '../ui/UI';
 import { CHALLENGE_BY_ID, RADIO_CHOICES, REC_BY_ID } from '../data/lore';
+import { setLanguage } from '../i18n';
 
 const PAD = (n: number) => String(n).padStart(2, '0');
 
@@ -65,6 +66,8 @@ export class Game implements WorldHooks {
   private enemyAlerted = false;
   private hitCooldown = 0;
   private freshLevel = true;
+  private ambientTimer = 32;
+  private appliedLanguage = '';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -195,6 +198,11 @@ export class Game implements WorldHooks {
     this.input.setTouchEnabled(settings.data.touch);
     this.ui.refreshTouch();
     audio.setVolume(settings.data.volume);
+    if (this.appliedLanguage !== settings.data.language) {
+      this.appliedLanguage = settings.data.language;
+      setLanguage(settings.data.language);
+      this.ui.applyLanguage();
+    }
     this.level?.setQuality(settings.data.quality);
     this.player?.setShadowQuality(settings.data.quality === 'low' ? 512 : 1024);
   }
@@ -259,6 +267,11 @@ export class Game implements WorldHooks {
       this.ui.toast('FLASHLIGHT DEAD — battery exhausted', 'danger');
     }
     audio.startHeartbeatIfLow(this.survival.lowHealth());
+    this.ambientTimer -= dt;
+    if (this.ambientTimer <= 0) {
+      this.ambientTimer = 32 + Math.random() * 48;
+      this.triggerAmbientEvent();
+    }
 
     this.updateEnemies(dt);
     this.updateCameras(dt);
@@ -278,6 +291,21 @@ export class Game implements WorldHooks {
     }
     if (this.narrative.mode === 'endless' && this.narrative.waveCleared && !this.runEnded) {
       this.showWaveReport();
+    }
+  }
+
+  private triggerAmbientEvent(): void {
+    const roll = Math.random();
+    if (roll < 0.42) {
+      this.level.triggerFlicker(this.currentSector, 0.9);
+      audio.spark();
+    } else if (roll < 0.68) {
+      audio.radioStatic(0.9);
+    } else if (roll < 0.86) {
+      audio.creak();
+    } else {
+      this.level.triggerFlicker(this.currentSector, 0.35);
+      audio.doorCreak();
     }
   }
 
@@ -739,6 +767,7 @@ export class Game implements WorldHooks {
 
   finalChoice(kind: 'reactor' | 'core' | 'elevator'): void {
     this.handleObjectiveEvent('use', kind);
+    this.handleObjectiveEvent('use', 'decision');
     const result = this.narrative.chooseEnding(kind, this.narrativeContext());
     if (result.ending) {
       this.triggerEnding(result.ending);
@@ -1282,11 +1311,16 @@ export class Game implements WorldHooks {
       const d = Math.hypot(e.pos.x - this.player.pos.x, e.pos.z - this.player.pos.z);
       if (d < 24) audio.footstep('metal', true, d < 10 ? 0.5 : 0.18);
     };
+    enemy.onTelegraph = (e) => {
+      const d = Math.hypot(e.pos.x - this.player.pos.x, e.pos.z - this.player.pos.z);
+      if (d < 14) audio.enemyWindup(d);
+    };
     enemy.onAttack = (e) => {
       if (this.state !== 'playing') return;
       if (this.hitCooldown > 0) return;
       this.hitCooldown = 1.15;
       const dmg = 14 + Math.random() * 6;
+      audio.enemySwing();
       this.survival.damage(dmg);
       this.player.damageKnockback(e.pos.x, e.pos.z);
       this.ui.damageFlash();
@@ -1343,6 +1377,7 @@ export class Game implements WorldHooks {
     this.objectivesAnnounced = false;
     this.enemyAlerted = false;
     this.hitCooldown = 0;
+    this.ambientTimer = 24;
     this.currentSector = 'shelter';
     this.player.flashlightOn = true;
   }
@@ -1731,7 +1766,11 @@ export class Game implements WorldHooks {
       doors: () => [...this.level.doors.values()].map((d) => ({ id: d.id, open: d.open, locked: d.locked })),
       docs: () => [...this.inventory.documents],
       collected: () => ({ ...this.inventory.collected }),
-      audio: () => ({ state: audio.ctx?.state ?? 'none', volume: settings.data.volume }),
+      audio: () => ({ state: audio.ctx?.state ?? 'none', volume: settings.data.volume, samples: audio.sampleCount }),
+      audioInit: () => {
+        audio.init();
+        return { state: audio.ctx?.state ?? 'none', samples: audio.sampleCount };
+      },
       state_: () => ({
         night: this.narrative.night,
         mode: this.mode,

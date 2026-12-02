@@ -67,20 +67,42 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 16. **Wardens attacked through thin walls** — chase attacks ignored geometry within 1.35 m. Attacks now require line of sight through the collider set.
 17. **Extra-camera geometry leak** — facility-memory cameras added across runs were removed from the scene without disposing geometry/lens material; reset now disposes them.
 18. **Hidden score in arcade modes** — Endless/Challenge score was in HUD state but never rendered. Added a dedicated HUD score line, visible only outside story mode.
+19. **Night 30 could not complete its decision objective** — `n30a` listens for `decision`, but final choices only emitted `reactor`/`core`/`elevator`. `finalChoice` now emits both; verified `n30a.done === true` after choosing the core.
+20. **Wardens had no attack telegraph** — damage was applied the same frame the attack range was entered. Added a 0.5 s wind-up, raised-arm pose, eye flare and audio cue; damage lands only if the player is still in range and visible.
+21. **Search points could trap a Warden** — it could stare at an unreachable point until the search clock expired. Added a 3.2 s per-point timeout and staggered scan pauses.
+22. **Audio manifest requested missing files** — Vite returned `index.html` for two absent OGG names, causing `EncodingError` promise rejections. The manifest now lists exact counts; 20/20 files decode with zero errors.
+23. **Duplicate menu after switching language** — re-rendering the menu via `innerHTML` nested a second `#screen-menu`. It now replaces `outerHTML` and re-queries the element; duplicate count is 1.
+24. **Night reports / death / challenge shells were English-only** — translated the death, ending and challenge-result shells and all objective strings for Arabic.
+
+## Round 3 additions (2026-12-02)
+
+| # | Test | Evidence | Status |
+|---|---|---|---|
+| 37 | Warden attack telegraph | Wind-up observed at 0.45 s; health 100 → 85 only after the wind-up; open-room chase reached `chase` | PASS |
+| 38 | Point search + recovery | Forced lost chase: 4 search points generated, index advanced 0 → 1, state eventually `return` | PASS |
+| 39 | 30-night objective audit | All 30 nights enumerated: 70 objectives; remaining non-auto types were only `use`/`goto`/`radio`/`survive`; every `use` target exists except the special `decision` (fixed) | PASS |
+| 40 | Night 30 decision | Before `n30a.done=false`; after `finalChoice('core')` `n30a.done=true` | PASS |
+| 41 | Arabic/RTL interface | `dir=rtl`, menu `لعبة جديدة`, HUD `الهدف الحالي`, objective `اقرأ سجل المناوبة…`; English restores `NEW GAME`; one `#screen-menu` | PASS |
+| 42 | CC0 audio bank | 20 OGG buffers decoded (`samples:20`), production and dev, zero console errors; procedural fallback retained | PASS |
+| 43 | Poly Haven roughness map | `roughnessMap.image` 1024×1024 on floor materials; texture HTTP 200; no console errors | PASS |
+| 44 | Ambient event hooks | `triggerFlicker` set 0.99 s; opening shelter door produced `creakPlayed:true` | PASS |
+| 45 | Save/reload regression | Keypad `0000` denied / `0451` granted; Deep door open; CAM_01 broken; all restored after reload → CONTINUE | PASS |
+| 46 | Production build | `tsc --noEmit` clean; `vite build` 751.99 kB (200.38 kB gzip); `dist` served `index-IsisGkgp.js`, menu → Night 1, samples 20, texture 1024 | PASS |
 
 ## Remaining issues / known limitations
 
 - **Pointer lock** cannot be verified in the headless harness; desktop users must click the view once. Recommend manual verification in Chrome/Edge/Firefox.
-- **Audio mix** is procedural and was not auditioned on hardware speakers/headphones during this QA pass. The AudioContext stays uninitialised until a real user gesture, so headless `audio().state` reports `none`.
-- **Damage balance** was re-measured in open space (100 → 68 after two hits). The new line-of-sight gate on attacks was verified for normal open-room pursuit; a separate instrumented “attack through a closed door” test was not run because it needs a precise wall placement.
+- **Audio mix** was decoded and exercised without runtime errors, but not auditioned on hardware speakers/headphones. The AudioContext stays suspended until a real user gesture.
+- **Damage balance** was re-measured in open space (100 → 85 after one telegraphed hit). A separate instrumented “attack through a closed door” test was not run.
 - **30 nights** was validated structurally by forcing objectives and advancing; it was not played as 30 full manual sessions.
 - **Mobile touch gestures** were tested at layout/state level only.
 - **Performance** on the target RTX 4060 was not benchmarked; only software-rendered headless run was possible.
-- **Save** does not persist individual door open/locked states or individual broken cameras across reloads; facility memory counts and discovered rooms do persist. Doors reset.
-- **Visuals**: procedural textures are 256 px, dynamic light count is high on High; the look is stylized industrial, not photoreal AAA. Low/Medium presets reduce lights and resolution.
+- **Save** persists doors, broken cameras and lifetime pickups. Settings (including language) live in localStorage, not the campaign save.
+- **Visuals**: procedural textures are mostly 256 px; the floor roughness map is 1K CC0. Dynamic light count is high on High; Low/Medium reduce lights and resolution.
 - **No combat weapons** by design. Stealth/evasion only.
 - **CCTV feed** freezes the simulation while viewing.
-- **English UI only**; no localization.
+- **Arabic coverage**: interface, HUD, objectives, sectors, settings, pause/death/ending/challenge shells are translated with RTL. Night briefings, documents, radio dialogue and endings prose remain English in this build.
+- **Assets**: audio is 20 curated CC0 Kenney OGGs; floor roughness is Poly Haven CC0. Mixamo/Fab require accounts and were not used; Freesound requires a login; itch.io licenses vary per asset.
 
 ## Manual verification checklist (recommended)
 
@@ -109,6 +131,9 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 - [x] IndexedDB save + autosave + validation + fallback
 - [x] Procedural audio and graphics
 - [x] Responsive HUD/panels + touch controls
+- [x] English/Arabic UI with RTL and translated objectives
+- [x] CC0 Kenney audio bank + Poly Haven floor roughness map
+- [x] Warden telegraph/search/patrol upgrades
 - [x] Graphics presets, resolution scale, shadows, FOV, subtitles
 - [x] Production build and deployment instructions
 - [x] QA report and known limitations

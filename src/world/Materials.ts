@@ -296,6 +296,12 @@ export class Materials {
     const hazardTex = toTexture(hazardCanvas(), 3, 1);
     const screenTex = toTexture(screenCanvas());
     const grateTex = toTexture(grateCanvas());
+    const floorRoughness = new THREE.TextureLoader().load('assets/textures/worn_concrete_rough_1k.jpg');
+    floorRoughness.wrapS = THREE.RepeatWrapping;
+    floorRoughness.wrapT = THREE.RepeatWrapping;
+    floorRoughness.colorSpace = THREE.NoColorSpace;
+    floorRoughness.anisotropy = 4;
+    this.textures.push(floorRoughness);
 
     const floorTexs: Record<string, THREE.Texture> = {
       concrete: toTexture(floorCanvas(41, '#2c302c', '#454a45'), 1, 1),
@@ -324,7 +330,7 @@ export class Materials {
 
     this.concrete = this.track(new THREE.MeshStandardMaterial({ map: concreteTex, bumpMap: concreteTex, bumpScale: 0.035, roughness: 0.94, metalness: 0.04, color: 0xffffff }));
     this.concreteDark = this.track(new THREE.MeshStandardMaterial({ map: concreteDarkTex, bumpMap: concreteDarkTex, bumpScale: 0.03, roughness: 0.96, metalness: 0.04, color: 0xffffff }));
-    this.floorDefault = this.track(new THREE.MeshStandardMaterial({ map: floorTexs.concrete, bumpMap: floorTexs.concrete, bumpScale: 0.02, roughness: 0.8, metalness: 0.08 }));
+    this.floorDefault = this.track(new THREE.MeshStandardMaterial({ map: floorTexs.concrete, bumpMap: floorTexs.concrete, bumpScale: 0.02, roughnessMap: floorRoughness, roughness: 0.9, metalness: 0.08 }));
     this.metal = this.track(new THREE.MeshStandardMaterial({ map: metalTex, bumpMap: metalTex, bumpScale: 0.012, roughness: 0.42, metalness: 0.75, color: 0xffffff }));
     this.metalDark = this.track(new THREE.MeshStandardMaterial({ map: metalTex, bumpMap: metalTex, bumpScale: 0.012, roughness: 0.5, metalness: 0.68, color: 0x6a7073 }));
     this.rust = this.track(new THREE.MeshStandardMaterial({ map: rustTex, bumpMap: rustTex, bumpScale: 0.02, roughness: 0.8, metalness: 0.45, color: 0xd8b49a }));
@@ -379,7 +385,7 @@ export class Materials {
     };
     for (const sector of Object.keys(floorFor)) {
       this.sectorFloor[sector] = this.track(
-        new THREE.MeshStandardMaterial({ map: floorTexs[floorFor[sector]], bumpMap: floorTexs[floorFor[sector]], bumpScale: 0.02, roughness: 0.78, metalness: 0.12, color: 0xffffff })
+        new THREE.MeshStandardMaterial({ map: floorTexs[floorFor[sector]], bumpMap: floorTexs[floorFor[sector]], bumpScale: 0.02, roughnessMap: floorRoughness, roughness: 0.9, metalness: 0.12, color: 0xffffff })
       );
       const wallTex = sector === 'power' || sector === 'maintenance' ? wallRustTex : sector === 'security' || sector === 'deep' ? wallMetalTex : wallConcreteTex;
       this.sectorWall[sector] = this.track(

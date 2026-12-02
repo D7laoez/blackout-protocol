@@ -11,6 +11,8 @@ export class AudioSystem {
   private heartTimer: number | null = null;
   private creakTimer: number | null = null;
   private alarmNodes: AudioNode[] = [];
+  private samples = new Map<string, AudioBuffer>();
+  private samplesLoading = false;
   muted = false;
 
   init(): void {
@@ -28,6 +30,7 @@ export class AudioSystem {
       this.noiseBuf = this.makeNoise(ctx, 2.0);
       this.started = true;
       this.startAmbient();
+      void this.loadSamples();
       void ctx.resume();
     } catch (err) {
       console.warn('Audio unavailable', err);
@@ -60,6 +63,84 @@ export class AudioSystem {
     src.buffer = this.noiseBuf;
     src.loop = loop;
     return src;
+  }
+
+  private async loadSamples(): Promise<void> {
+    if (this.samplesLoading || !this.ctx) return;
+    this.samplesLoading = true;
+    const groups: Array<{ prefix: string; count: number }> = [
+      { prefix: 'footstep_concrete', count: 3 },
+      { prefix: 'footstep_tile', count: 2 },
+      { prefix: 'footstep_metal', count: 2 },
+      { prefix: 'footstep_generic', count: 3 }
+    ];
+    const one: Record<string, string> = {
+      door_open: 'door_open.ogg',
+      door_close: 'door_close.ogg',
+      door_creak: 'door_creak.ogg',
+      metal_click: 'metal_click.ogg',
+      metal_latch: 'metal_latch.ogg',
+      swing: 'swing.ogg',
+      hit: 'hit.ogg',
+      impact_heavy: 'impact_heavy.ogg',
+      pickup: 'pickup.ogg',
+      glass: 'glass.ogg'
+    };
+    const jobs: Array<Promise<void>> = [];
+    for (const group of groups) {
+      for (let i = 1; i <= group.count; i++) {
+        jobs.push(this.loadOne(`${group.prefix}_${i}`, `assets/audio/kenney/${group.prefix}_${i}.ogg`));
+      }
+    }
+    for (const [key, file] of Object.entries(one)) {
+      jobs.push(this.loadOne(key, `assets/audio/kenney/${file}`));
+    }
+    await Promise.all(jobs);
+    this.samplesLoading = false;
+  }
+
+  private async loadOne(key: string, path: string): Promise<void> {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    try {
+      const res = await fetch(path);
+      if (!res.ok) return;
+      const data = await res.arrayBuffer();
+      const buffer = await new Promise<AudioBuffer | null>((resolve) => {
+        ctx.decodeAudioData(data, (b) => resolve(b), () => resolve(null));
+      });
+      if (buffer) this.samples.set(key, buffer);
+    } catch {
+      /* sample unavailable — procedural fallback remains */
+    }
+  }
+
+  private playSample(key: string, gain = 0.3, rate = 1): boolean {
+    const ctx = this.ctx;
+    const master = this.master;
+    const buffer = this.samples.get(key);
+    if (!ctx || !master || !buffer) return false;
+    const src = ctx.createBufferSource();
+    const g = ctx.createGain();
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    g.gain.value = Math.max(0.0001, gain);
+    src.connect(g).connect(master);
+    src.start();
+    return true;
+  }
+
+  get sampleCount(): number {
+    return this.samples.size;
+  }
+
+  private playRandom(prefix: string, count: number, gain: number, rate = 1): boolean {
+    const start = Math.floor(Math.random() * count);
+    for (let i = 0; i < count; i++) {
+      const n = ((start + i) % count) + 1;
+      if (this.samples.has(`${prefix}_${n}`)) return this.playSample(`${prefix}_${n}`, gain, rate);
+    }
+    return false;
   }
 
   private startAmbient(): void {
@@ -163,18 +244,31 @@ export class AudioSystem {
   }
 
   footstep(surface: 'metal' | 'concrete' | 'tile' = 'concrete', run = false, vol = 1): void {
+    const group = surface === 'metal' ? 'footstep_metal' : surface === 'tile' ? 'footstep_tile' : 'footstep_concrete';
+    const count = surface === 'metal' || surface === 'tile' ? 2 : 3;
+    if (this.playRandom(group, count, (run ? 0.46 : 0.3) * vol, 0.95 + Math.random() * 0.1)) return;
     const v = (run ? 0.11 : 0.07) * vol;
+    const pitch = 0.9 + Math.random() * 0.2;
     if (surface === 'metal') {
-      this.noise(0.09, 1900, 2.2, v * 0.8, 'bandpass');
-      this.tone(run ? 120 : 95, 0.07, 'triangle', v * 0.35);
+      this.noise(0.09, 1900 * pitch, 2.2, v * 0.8, 'bandpass');
+      this.tone((run ? 120 : 95) * pitch, 0.07, 'triangle', v * 0.35);
+      if (Math.random() < 0.22) this.tone(2200 * pitch, 0.04, 'square', v * 0.08);
     } else if (surface === 'tile') {
-      this.noise(0.08, 2600, 1.4, v, 'highpass');
+      this.noise(0.08, 2600 * pitch, 1.4, v, 'highpass');
     } else {
-      this.noise(0.1, 520, 0.9, v, 'lowpass');
+      this.noise(0.1, 520 * pitch, 0.9, v, 'lowpass');
     }
   }
 
+  doorCreak(): void {
+    if (this.playSample('door_creak', 0.16, 0.9 + Math.random() * 0.2)) return;
+    const f = 130 + Math.random() * 60;
+    this.tone(f, 0.45, 'sawtooth', 0.012, f * 0.68);
+    this.noise(0.35, 850, 1.6, 0.009);
+  }
+
   door(open: boolean): void {
+    if (this.playSample(open ? 'door_open' : 'door_close', 0.4)) return;
     if (open) {
       this.noise(0.25, 420, 1, 0.14);
       this.tone(85, 0.22, 'square', 0.03, 55);
@@ -196,6 +290,7 @@ export class AudioSystem {
   }
 
   pickup(): void {
+    if (this.playSample('pickup', 0.24)) return;
     this.tone(660, 0.08, 'sine', 0.05);
     this.tone(990, 0.14, 'sine', 0.045, undefined, 0.07);
   }
@@ -205,6 +300,7 @@ export class AudioSystem {
   }
 
   hurt(): void {
+    if (this.playSample('impact_heavy', 0.34, 0.9 + Math.random() * 0.15)) return;
     this.noise(0.25, 220, 0.7, 0.22, 'lowpass');
     this.tone(65, 0.3, 'sine', 0.1, 40);
   }
@@ -218,6 +314,18 @@ export class AudioSystem {
     const v = Math.max(0.015, 0.1 - dist * 0.004);
     this.tone(70, 0.6, 'sawtooth', v, 45);
     this.noise(0.5, 300, 0.8, v * 0.6, 'lowpass');
+  }
+
+  enemyWindup(dist = 0): void {
+    const v = Math.max(0.02, 0.12 - dist * 0.005);
+    this.tone(140, 0.45, 'sawtooth', v * 0.6, 55);
+    this.noise(0.35, 680, 1.2, v * 0.35);
+  }
+
+  enemySwing(): void {
+    if (this.playSample('swing', 0.42, 0.92 + Math.random() * 0.16)) return;
+    this.noise(0.18, 1500, 0.7, 0.08, 'bandpass');
+    this.tone(95, 0.22, 'square', 0.045, 40);
   }
 
   alarm(duration = 4): void {
@@ -261,6 +369,7 @@ export class AudioSystem {
   }
 
   uiClick(): void {
+    if (this.playSample('metal_click', 0.08, 1.05)) return;
     this.tone(520, 0.04, 'square', 0.02);
   }
 

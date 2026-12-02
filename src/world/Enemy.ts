@@ -36,6 +36,16 @@ export class Enemy {
   private stuckDir = new THREE.Vector3();
   private stuckDirTimer = 0;
   private lastPos = new THREE.Vector3();
+  private attackWindup = 0;
+  private readonly windupTime = 0.5;
+  private patrolDir = 1;
+  private waitPhase = 0;
+  private searchPoints: THREE.Vector3[] = [];
+  private searchIndex = 0;
+  private searchPause = 0;
+  private searchScanTimer = 0;
+  private searchPointTimer = 0;
+  private hearPause = 0;
   private body: THREE.Group;
   private armL: THREE.Group;
   private armR: THREE.Group;
@@ -48,6 +58,7 @@ export class Enemy {
   onAlert: ((enemy: Enemy) => void) | null = null;
   onAttack: ((enemy: Enemy) => void) | null = null;
   onStep: ((enemy: Enemy) => void) | null = null;
+  onTelegraph: ((enemy: Enemy) => void) | null = null;
 
   constructor(id: string, sector: SectorId, waypoints: Array<[number, number]>) {
     this.id = id;
@@ -146,6 +157,7 @@ export class Enemy {
     this.body.add(eyeLight);
 
     this.pos.set(this.waypoints[0]?.x ?? 0, 0, this.waypoints[0]?.y ?? 0);
+    this.patrolDir = Math.random() < 0.5 ? -1 : 1;
     this.group.position.copy(this.pos);
   }
 
@@ -171,17 +183,37 @@ export class Enemy {
 
   hearNoise(x: number, z: number): void {
     if (this.state === 'chase' || this.state === 'stunned') return;
-    this.investigatePos.set(x + (Math.random() - 0.5) * 1.5, 0, z + (Math.random() - 0.5) * 1.5);
+    this.investigatePos.set(x + (Math.random() - 0.5) * 2.4, 0, z + (Math.random() - 0.5) * 2.4);
     this.investigating = true;
-    if (this.state === 'patrol') this.state = 'investigate';
+    this.hearPause = 0.55 + Math.random() * 0.25;
+    this.suspicion = Math.max(this.suspicion, 0.3);
+    if (this.state === 'patrol' || this.state === 'return' || this.state === 'search') this.state = 'investigate';
   }
 
   forceSearch(x: number, z: number): void {
     if (this.state === 'stunned') return;
     this.investigatePos.set(x, 0, z);
     this.investigating = true;
+    this.hearPause = 0.35;
     this.state = 'investigate';
     this.suspicion = Math.max(this.suspicion, 0.4);
+  }
+
+  private enterSearch(center: THREE.Vector3, radius = 4, pointCount = 4): void {
+    this.state = 'search';
+    this.searchPoints = [];
+    for (let i = 0; i < pointCount; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const dist = radius * (0.4 + Math.random() * 0.6);
+      this.searchPoints.push(new THREE.Vector3(center.x + Math.cos(angle) * dist, 0, center.z + Math.sin(angle) * dist));
+    }
+    this.searchIndex = 0;
+    this.searchPause = 0;
+    this.searchScanTimer = 0;
+    this.searchPointTimer = 0;
+    this.searchTimer = 0;
+    this.investigating = false;
+    this.lookAroundBase.copy(center);
   }
 
   stun(seconds: number): void {
@@ -196,12 +228,14 @@ export class Enemy {
     if (this.stuckDirTimer > 0) this.stuckDirTimer -= dt;
 
     const playerDist = this.pos.distanceTo(target.pos);
-    const sees = playerDist < (target.crouching ? 11 : 17) && this.hasLineOfSight(target.pos, colliders) && this.inFov(target.pos, target.crouching);
+    const los = this.hasLineOfSight(target.pos, colliders);
+    const closeSense = playerDist < 2.2 && los;
+    const sees = closeSense || (playerDist < (target.crouching ? 11 : 17) && los && this.inFov(target.pos, target.crouching));
 
     if (this.state === 'stunned') {
       this.stunTimer -= dt;
       this.speed = 0;
-      if (this.stunTimer <= 0) this.state = 'search';
+      if (this.stunTimer <= 0) this.enterSearch(this.pos, 2.5, 3);
       this.animate(dt);
       this.group.position.copy(this.pos);
       return;
@@ -210,7 +244,7 @@ export class Enemy {
     if (sees) {
       const closeness = 1 - Math.min(1, playerDist / 20);
       const lightBonus = target.flashlight && playerDist < 22 ? 0.25 : 0;
-      this.suspicion += (0.55 + closeness * 1.4 + lightBonus) * dt * (powered ? 1.12 : 1);
+      this.suspicion = Math.min(1.6, this.suspicion + (0.55 + closeness * 1.4 + lightBonus) * dt * (powered ? 1.12 : 1));
       this.lastSeen.copy(target.pos);
       this.lostTimer = 0;
       if (this.suspicion > 0.3 && this.state === 'patrol') {
@@ -227,9 +261,7 @@ export class Enemy {
       if (this.state === 'chase') {
         this.lostTimer += dt;
         if (this.lostTimer > 3.5) {
-          this.state = 'search';
-          this.investigatePos.copy(this.lastSeen);
-          this.investigating = true;
+          this.enterSearch(this.lastSeen, 4.5, 4);
           this.searchTimer = 0;
         }
       }
@@ -255,28 +287,41 @@ export class Enemy {
         goal = new THREE.Vector3(wp.x, 0, wp.y);
         desiredSpeed = 1.35;
         if (this.pos.distanceTo(goal) < 0.6) {
-          if (this.waitTimer <= 0) this.waitTimer = 1.6 + Math.random() * 2.2;
+          if (this.waitTimer <= 0) this.waitTimer = 1.4 + Math.random() * 3.2;
           this.waitTimer -= dt;
-          if (this.waitTimer <= 0) this.waypointIndex = (this.waypointIndex + 1) % this.waypoints.length;
+          this.waitPhase += dt;
+          this.head.rotation.y = Math.sin(this.waitPhase * 1.15) * 0.55;
+          if (this.waitTimer <= 0) {
+            let next = this.waypointIndex + this.patrolDir;
+            if (next >= this.waypoints.length || next < 0) {
+              this.patrolDir *= -1;
+              next = this.waypointIndex + this.patrolDir;
+            }
+            this.waypointIndex = Math.max(0, Math.min(this.waypoints.length - 1, next));
+            this.waitPhase = 0;
+          }
           goal = null;
         }
         break;
       }
       case 'investigate': {
+        if (this.hearPause > 0) {
+          this.hearPause -= dt;
+          desiredSpeed = 0;
+          const dx = this.investigatePos.x - this.pos.x;
+          const dz = this.investigatePos.z - this.pos.z;
+          this.group.rotation.y = this.lerpAngle(this.group.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 4));
+          break;
+        }
         goal = this.investigatePos.clone();
         desiredSpeed = 2.0;
         if (this.pos.distanceTo(goal) < 1.0) {
-          this.state = 'search';
-          this.searchTimer = 0;
-          this.investigating = false;
-          this.lookAroundBase = this.pos.clone();
+          this.enterSearch(this.investigatePos, 4.5, 4);
         }
         break;
       }
       case 'search': {
-        desiredSpeed = 0;
         this.searchTimer += dt;
-        this.head.rotation.y = Math.sin(this.searchTimer * 1.4) * 0.8;
         this.suspicion = Math.max(this.suspicion, 0.2);
         if (sees) {
           this.suspicion += 1.5 * dt;
@@ -284,8 +329,31 @@ export class Enemy {
             this.state = 'chase';
             this.onAlert?.(this);
           }
+          if (this.state === 'chase') break;
         }
-        if (this.searchTimer > (this.investigating ? 7 : 4.5)) {
+        if (this.searchPause > 0) {
+          this.searchPause -= dt;
+          desiredSpeed = 0;
+          this.head.rotation.y = Math.sin((this.searchTimer + this.searchPause) * 2.3) * 0.95;
+          break;
+        }
+        const searchPoint = this.searchPoints[this.searchIndex];
+        if (searchPoint) {
+          goal = searchPoint;
+          desiredSpeed = 1.55;
+          this.searchPointTimer += dt;
+          if (this.pos.distanceTo(searchPoint) < 0.75 || this.searchPointTimer > 3.2) {
+            this.searchIndex++;
+            this.searchPointTimer = 0;
+            this.searchPause = 1.0 + Math.random() * 1.2;
+            this.head.rotation.y = 0;
+          }
+        } else {
+          desiredSpeed = 0;
+          this.head.rotation.y = Math.sin(this.searchTimer * 1.6) * 0.9;
+          this.searchScanTimer += dt;
+        }
+        if (this.searchTimer > 16 || this.searchScanTimer > 3.2) {
           this.state = 'return';
           this.investigating = false;
           this.setNearestWaypoint();
@@ -293,11 +361,28 @@ export class Enemy {
         break;
       }
       case 'chase': {
+        if (this.attackWindup > 0) {
+          this.attackWindup -= dt;
+          desiredSpeed = 0;
+          const dx = target.pos.x - this.pos.x;
+          const dz = target.pos.z - this.pos.z;
+          this.group.rotation.y = this.lerpAngle(this.group.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 8));
+          if (this.attackWindup <= 0) {
+            if (playerDist < 1.75 && this.hasLineOfSight(target.pos, colliders)) {
+              this.attackCooldown = 2.2;
+              this.onAttack?.(this);
+            } else {
+              this.attackCooldown = 1.1;
+            }
+          }
+          break;
+        }
         goal = target.pos.clone();
         desiredSpeed = 4.35;
         if (playerDist < 1.35 && this.attackCooldown <= 0 && this.hasLineOfSight(target.pos, colliders)) {
-          this.attackCooldown = 2.2;
-          this.onAttack?.(this);
+          this.attackWindup = this.windupTime;
+          this.onTelegraph?.(this);
+          desiredSpeed = 0;
         }
         break;
       }
@@ -362,8 +447,8 @@ export class Enemy {
     }
 
     // visual state
-    this.eyeMat.emissiveIntensity = this.state === 'chase' ? 5 : this.state === 'investigate' || this.state === 'search' ? 3.4 : 2.2;
-    (this.cone.material as THREE.MeshBasicMaterial).opacity = this.state === 'chase' ? 0.05 : 0.03;
+    this.eyeMat.emissiveIntensity = this.attackWindup > 0 ? 6.5 : this.state === 'chase' ? 5 : this.state === 'investigate' || this.state === 'search' ? 3.4 : 2.2;
+    (this.cone.material as THREE.MeshBasicMaterial).opacity = this.attackWindup > 0 ? 0.07 : this.state === 'chase' ? 0.05 : 0.03;
     this.animate(dt);
     this.group.position.set(this.pos.x, 0, this.pos.z);
     this.lastPos.copy(this.pos);
@@ -377,27 +462,46 @@ export class Enemy {
     const s = Math.sin(this.walkPhase);
     this.legL.rotation.x = s * swing;
     this.legR.rotation.x = -s * swing;
-    this.armL.rotation.x = -s * swing * 0.8;
-    this.armR.rotation.x = s * swing * 0.8;
+    if (this.attackWindup > 0) {
+      const p = 1 - this.attackWindup / this.windupTime;
+      this.armL.rotation.x = -1.15 * p;
+      this.armR.rotation.x = -1.35 * p;
+      this.armL.rotation.z = -0.18 * p;
+      this.armR.rotation.z = 0.18 * p;
+      this.head.rotation.x = -0.15 * p;
+    } else {
+      this.armL.rotation.x = -s * swing * 0.8;
+      this.armR.rotation.x = s * swing * 0.8;
+      this.armL.rotation.z = 0;
+      this.armR.rotation.z = 0;
+      this.head.rotation.x = 0;
+    }
     const bob = this.speed > 0.1 ? Math.abs(Math.sin(this.walkPhase)) * 0.035 : 0;
     this.body.position.y = bob;
-    if (this.state !== 'search') this.head.rotation.y *= 0.9;
+    const waitingScan = this.state === 'patrol' && this.waitTimer > 0;
+    if (this.state !== 'search' && !waitingScan) this.head.rotation.y *= 0.9;
   }
 
   private moveWithCollisions(dx: number, dz: number, colliders: Collider[]): void {
     const r = 0.4;
+    // axis-separated movement slides along walls instead of stopping dead at corners
     let nx = this.pos.x + dx;
+    for (const c of colliders) {
+      if (!c.active) continue;
+      if (nx + r > c.minX && nx - r < c.maxX && this.pos.z + r > c.minZ && this.pos.z - r < c.maxZ) {
+        if (dx > 0) nx = c.minX - r;
+        else if (dx < 0) nx = c.maxX + r;
+      }
+    }
+    this.pos.x = nx;
     let nz = this.pos.z + dz;
     for (const c of colliders) {
       if (!c.active) continue;
-      if (nx + r > c.minX && nx - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) {
-        if (dx > 0) nx = c.minX - r;
-        else if (dx < 0) nx = c.maxX + r;
+      if (this.pos.x + r > c.minX && this.pos.x - r < c.maxX && nz + r > c.minZ && nz - r < c.maxZ) {
         if (dz > 0) nz = c.minZ - r;
         else if (dz < 0) nz = c.maxZ + r;
       }
     }
-    this.pos.x = nx;
     this.pos.z = nz;
   }
 

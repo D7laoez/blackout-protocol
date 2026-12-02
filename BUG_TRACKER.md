@@ -22,12 +22,20 @@ Status values: **FIXED**, **OPEN**, **ACCEPTED** (intentional limitation), **VER
 | B-016 | ACCEPTED | CCTV | Camera feed freezes simulation while viewing | ACCEPTED | Interface design, not a live render target |
 | B-017 | ACCEPTED | World | Six sectors reused across 30 nights | ACCEPTED | Deliberate scope; escalation via objectives/memory |
 | B-018 | ACCEPTED | Combat | No firearms/melee | ACCEPTED | Stealth/evasion design; prompt allowed no weapons |
-| B-019 | ACCEPTED | Localisation | English UI only | ACCEPTED | No localisation requested |
+| B-019 | Low | Localisation | UI was English only | FIXED | English/Arabic interface with RTL and translated objectives; narrative prose remains English |
 | B-020 | Low | QA | No instrumented “attack through a closed door” test | OPEN | Add a wall-placement AI test; LOS gate is in place |
+| B-021 | Critical | Campaign | Night 30 `decision` objective never emitted | FIXED | `finalChoice` emits `decision`; `n30a.done=true` verified |
+| B-022 | High | AI | No attack telegraph; damage felt unavoidable | FIXED | 0.5 s wind-up + pose/audio; damage after wind-up |
+| B-023 | Medium | AI | Search could stare at an unreachable point | FIXED | 3.2 s per-point timeout, scan pauses |
+| B-024 | Low | Audio | Missing OGG names returned Vite HTML and rejected decode | FIXED | Exact manifest; 20/20 decode, zero errors |
+| B-025 | Low | UI | Language switch nested a second `#screen-menu` | FIXED | `outerHTML` replace, one node verified |
+| B-026 | VERIFY | Localisation | Arabic story documents/radio/briefings not translated | OPEN | Interface/objectives are Arabic; prose remains English |
+| B-027 | VERIFY | Assets | CC0 samples decoded but not auditioned on speakers | OPEN | Listen on hardware; gains may need tuning |
 
 ## Next bug-fixing order
 
-1. B-011 / B-012 / B-014 manual hardware checks.
-2. B-013 full late-game balance and save migration replay.
+1. B-011 / B-012 / B-014 / B-027 manual hardware checks.
+2. B-026 complete Arabic narrative/document localisation.
 3. B-020 automated LOS-through-door test.
-4. B-015 performance benchmark, then tune High preset if needed.
+4. B-013 full late-game balance and save migration replay.
+5. B-015 performance benchmark, then tune High preset if needed.
