@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#05070b" />
+    <title>BLACKOUT PROTOCOL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;600;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game"></canvas>
+      <div id="grain"></div>
+      <div id="vignette"></div>
+      <div id="ui"></div>
+      <div id="boot">
+        <div class="boot-inner">
+          <div class="boot-logo">BLACKOUT<span>PROTOCOL</span></div>
+          <div class="boot-bar"><i id="boot-fill"></i></div>
+          <div class="boot-status" id="boot-status">INITIALIZING FACILITY SYSTEMS…</div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

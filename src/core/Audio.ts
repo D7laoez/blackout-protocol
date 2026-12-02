@@ -1,0 +1,331 @@
+/* Procedural audio engine — no external assets. All sounds synthesised with Web Audio. */
+
+export class AudioSystem {
+  ctx: AudioContext | null = null;
+  master: GainNode | null = null;
+  ambientGain: GainNode | null = null;
+  private noiseBuf: AudioBuffer | null = null;
+  private started = false;
+  private volume = 0.8;
+  private ambientNodes: AudioNode[] = [];
+  private heartTimer: number | null = null;
+  private creakTimer: number | null = null;
+  private alarmNodes: AudioNode[] = [];
+  muted = false;
+
+  init(): void {
+    if (this.started) {
+      void this.ctx?.resume();
+      return;
+    }
+    try {
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctor();
+      this.ctx = ctx;
+      this.master = ctx.createGain();
+      this.master.gain.value = this.volume;
+      this.master.connect(ctx.destination);
+      this.noiseBuf = this.makeNoise(ctx, 2.0);
+      this.started = true;
+      this.startAmbient();
+      void ctx.resume();
+    } catch (err) {
+      console.warn('Audio unavailable', err);
+    }
+  }
+
+  setVolume(v: number): void {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.master && this.ctx) {
+      this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume, this.ctx.currentTime, 0.05);
+    }
+  }
+
+  setMuted(m: boolean): void {
+    this.muted = m;
+    this.setVolume(this.volume);
+  }
+
+  private makeNoise(ctx: AudioContext, seconds: number): AudioBuffer {
+    const len = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  private noiseSource(loop = false): AudioBufferSourceNode | null {
+    if (!this.ctx || !this.noiseBuf) return null;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = loop;
+    return src;
+  }
+
+  private startAmbient(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    const amb = ctx.createGain();
+    amb.gain.value = 0.5;
+    amb.connect(this.master);
+    this.ambientGain = amb;
+
+    // deep electrical hum
+    const low = ctx.createOscillator();
+    low.type = 'sine';
+    low.frequency.value = 49;
+    const lowGain = ctx.createGain();
+    lowGain.gain.value = 0.045;
+    low.connect(lowGain).connect(amb);
+    low.start();
+
+    const mid = ctx.createOscillator();
+    mid.type = 'triangle';
+    mid.frequency.value = 98;
+    const midGain = ctx.createGain();
+    midGain.gain.value = 0.012;
+    mid.connect(midGain).connect(amb);
+    mid.start();
+
+    // ventilation hiss
+    const n = this.noiseSource(true);
+    if (n) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 320;
+      bp.Q.value = 0.6;
+      const ng = ctx.createGain();
+      ng.gain.value = 0.05;
+      const lfo = ctx.createOscillator();
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.09;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 0.02;
+      lfo.connect(lfoGain).connect(ng.gain);
+      lfo.start();
+      n.connect(bp).connect(ng).connect(amb);
+      n.start();
+      this.ambientNodes.push(n, lfo);
+    }
+    this.ambientNodes.push(low, mid);
+
+    // occasional distant creaks
+    this.creakTimer = window.setInterval(() => {
+      if (!this.ctx || document.hidden) return;
+      if (Math.random() < 0.28) this.creak();
+    }, 14000);
+  }
+
+  stopAmbient(): void {
+    for (const n of this.ambientNodes) {
+      try {
+        (n as OscillatorNode).stop?.();
+        (n as AudioBufferSourceNode).stop?.();
+      } catch { /* already stopped */ }
+      try { n.disconnect(); } catch { /* noop */ }
+    }
+    this.ambientNodes = [];
+    if (this.creakTimer) window.clearInterval(this.creakTimer);
+    this.creakTimer = null;
+  }
+
+  private tone(freq: number, dur: number, type: OscillatorType, gain: number, slideTo?: number, delay = 0): void {
+    if (!this.ctx || !this.master) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (slideTo !== undefined) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  private noise(dur: number, filterFreq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass', delay = 0): void {
+    const src = this.noiseSource();
+    if (!src || !this.ctx || !this.master) return;
+    const t = this.ctx.currentTime + delay;
+    const f = this.ctx.createBiquadFilter();
+    f.type = type;
+    f.frequency.value = filterFreq;
+    f.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t);
+    src.stop(t + dur + 0.05);
+  }
+
+  footstep(surface: 'metal' | 'concrete' | 'tile' = 'concrete', run = false, vol = 1): void {
+    const v = (run ? 0.11 : 0.07) * vol;
+    if (surface === 'metal') {
+      this.noise(0.09, 1900, 2.2, v * 0.8, 'bandpass');
+      this.tone(run ? 120 : 95, 0.07, 'triangle', v * 0.35);
+    } else if (surface === 'tile') {
+      this.noise(0.08, 2600, 1.4, v, 'highpass');
+    } else {
+      this.noise(0.1, 520, 0.9, v, 'lowpass');
+    }
+  }
+
+  door(open: boolean): void {
+    if (open) {
+      this.noise(0.25, 420, 1, 0.14);
+      this.tone(85, 0.22, 'square', 0.03, 55);
+      this.noise(0.5, 900, 0.7, 0.035, 'bandpass', 0.15);
+    } else {
+      this.tone(70, 0.2, 'square', 0.05, 42);
+      this.noise(0.18, 260, 1, 0.12);
+    }
+  }
+
+  locked(): void {
+    this.tone(140, 0.09, 'square', 0.06);
+    this.tone(110, 0.14, 'square', 0.05, undefined, 0.11);
+  }
+
+  keypadBeep(ok = false): void {
+    this.tone(ok ? 940 : 720, 0.07, 'sine', 0.06);
+    if (ok) this.tone(1240, 0.12, 'sine', 0.05, undefined, 0.09);
+  }
+
+  pickup(): void {
+    this.tone(660, 0.08, 'sine', 0.05);
+    this.tone(990, 0.14, 'sine', 0.045, undefined, 0.07);
+  }
+
+  denied(): void {
+    this.tone(200, 0.16, 'sawtooth', 0.035, 140);
+  }
+
+  hurt(): void {
+    this.noise(0.25, 220, 0.7, 0.22, 'lowpass');
+    this.tone(65, 0.3, 'sine', 0.1, 40);
+  }
+
+  enemyAlert(): void {
+    this.tone(420, 0.5, 'sawtooth', 0.05, 120);
+    this.noise(0.35, 1200, 1.4, 0.06);
+  }
+
+  enemyGrowl(dist = 0): void {
+    const v = Math.max(0.015, 0.1 - dist * 0.004);
+    this.tone(70, 0.6, 'sawtooth', v, 45);
+    this.noise(0.5, 300, 0.8, v * 0.6, 'lowpass');
+  }
+
+  alarm(duration = 4): void {
+    if (!this.ctx || !this.master) return;
+    this.stopAlarm();
+    const ctx = this.ctx;
+    const o = ctx.createOscillator();
+    const g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.value = 320;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'sine';
+    lfo.frequency.value = 1.6;
+    const lg = ctx.createGain();
+    lg.gain.value = 120;
+    lfo.connect(lg).connect(o.frequency);
+    g.gain.value = 0.022;
+    o.connect(g).connect(this.master);
+    o.start();
+    lfo.start();
+    this.alarmNodes = [o, lfo, g];
+    window.setTimeout(() => this.stopAlarm(), duration * 1000);
+  }
+
+  stopAlarm(): void {
+    for (const n of this.alarmNodes) {
+      try { (n as OscillatorNode).stop?.(); } catch { /* noop */ }
+      try { n.disconnect(); } catch { /* noop */ }
+    }
+    this.alarmNodes = [];
+  }
+
+  radioStatic(dur = 1.2): void {
+    this.noise(dur, 1800, 0.7, 0.05, 'bandpass');
+    this.tone(300, dur, 'triangle', 0.012, 260);
+  }
+
+  radioBeep(): void {
+    this.tone(1250, 0.06, 'sine', 0.045);
+    this.tone(880, 0.1, 'sine', 0.04, undefined, 0.1);
+  }
+
+  uiClick(): void {
+    this.tone(520, 0.04, 'square', 0.02);
+  }
+
+  uiHover(): void {
+    this.tone(760, 0.025, 'sine', 0.012);
+  }
+
+  powerOn(): void {
+    this.tone(55, 1.2, 'sawtooth', 0.04, 110);
+    this.noise(0.9, 600, 0.8, 0.06, 'lowpass');
+    this.tone(880, 0.1, 'sine', 0.03, undefined, 1.1);
+  }
+
+  powerDown(): void {
+    this.tone(120, 1.1, 'sawtooth', 0.04, 35);
+    this.noise(1.2, 400, 0.6, 0.05, 'lowpass');
+  }
+
+  heartbeat(): void {
+    this.tone(52, 0.16, 'sine', 0.16, 38);
+    this.tone(48, 0.14, 'sine', 0.12, 34, 0.22);
+  }
+
+  cameraSwitch(): void {
+    this.noise(0.12, 2600, 0.8, 0.03, 'highpass');
+    this.tone(1200, 0.03, 'square', 0.02);
+  }
+
+  spark(): void {
+    this.noise(0.18, 3200, 0.6, 0.07, 'highpass');
+    this.tone(1800, 0.05, 'square', 0.03, 600);
+  }
+
+  creak(): void {
+    const f = 80 + Math.random() * 120;
+    this.tone(f, 1.6, 'sawtooth', 0.012, f * 0.6);
+    this.noise(1.2, 700, 1.6, 0.008);
+  }
+
+  success(): void {
+    this.tone(520, 0.12, 'sine', 0.05);
+    this.tone(660, 0.12, 'sine', 0.05, undefined, 0.1);
+    this.tone(880, 0.24, 'sine', 0.05, undefined, 0.2);
+  }
+
+  death(): void {
+    this.stopAlarm();
+    this.tone(180, 2.2, 'sawtooth', 0.07, 30);
+    this.noise(2.0, 300, 0.5, 0.1, 'lowpass');
+  }
+
+  sleepFade(): void {
+    this.tone(220, 2.5, 'sine', 0.025, 110);
+    this.noise(2.5, 240, 0.5, 0.02, 'lowpass');
+  }
+
+  startHeartbeatIfLow(low: boolean): void {
+    if (low && this.heartTimer === null) {
+      this.heartbeat();
+      this.heartTimer = window.setInterval(() => this.heartbeat(), 1050);
+    } else if (!low && this.heartTimer !== null) {
+      window.clearInterval(this.heartTimer);
+      this.heartTimer = null;
+    }
+  }
+}
+
+export const audio = new AudioSystem();
