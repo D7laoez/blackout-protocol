@@ -30,7 +30,7 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 | 18 | Damage balance | Individual hits should not burst-kill | Open-room chase: two hits took HP 100 → 68 in 5 s (≈16 per hit); invulnerability + 2.2 s cooldown held | PASS |
 | 19 | Keycard door | Level B card unlocks Deep Level | `keycardB` added → `door:deep` became `open:true, locked:false` | PASS |
 | 20 | Keypad / hidden room | Wrong code denied; 0451 unlocks | Keypad opened; `0000` → `ACCESS DENIED`, `0451` → door open, `hiddenRoomFound:true` | PASS |
-| 21 | 30-night progression | Nights 1→30 with correct objectives | Static audit of all 30 definitions + sequential real nights 1→3; no forced objective flags. Full manual playthrough remains open (B-013). | PASS (structure) / full manual open |
+| 21 | 30-night progression | Nights 1→30 with correct objectives | Static audit of all 30 definitions + deterministic real-interaction chain Nights 1→14; no forced objective flags. Full manual playthrough remains open (B-013). | PASS (structure) / full manual open |
 | 22 | Ending gates | Containment needs trust; Ascent needs C+deep; Truth needs C+deep+evidence+hidden | No-trust reactor denied; after trust/C/deep/docs all three available; containment and truth endings triggered | PASS |
 | 23 | Challenge success | Cold Start completes, score, best saved | "SCENARIO COMPLETE", score 1954, best 1956, `state:paused` | PASS |
 | 24 | Challenge failure | Ghost Wing alarm fails run | `SCENARIO FAILED`, `runEnded:true` | PASS |
@@ -156,7 +156,7 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 
 ### Still not verified
 
-- A full human 30-night playthrough; the structural audit and real Nights 1→3 do not replace it (B-013).
+- A full human 30-night playthrough; the structural audit and deterministic Nights 1→14 do not replace it (B-013).
 - Pointer lock on desktop Chrome/Edge/Firefox; audio mix on real speakers/headphones; touch gestures on a phone.
 - RTX 4060 frame time, GPU memory, Low/Medium/High differences.
 - Arabic story documents/radio prose (interface is Arabic).
