@@ -140,6 +140,7 @@ export class UI {
           <span id="status-light">LIGHT OFF</span>
           <span id="status-hunger">FED</span>
           <span id="status-alarm">QUIET</span>
+          <span id="status-condition">STABLE</span>
         </div>
       </div>
       <div class="hud-bottom-right">
@@ -420,6 +421,11 @@ export class UI {
     document.body.classList.toggle('alarm', s.alarms > 0);
     const vig = this.root.querySelector('#damage-vignette');
     if (vig) vig.classList.toggle('critical', s.health < 30);
+    const condition = this.root.querySelector('#status-condition');
+    if (condition) {
+      condition.textContent = tr(s.health < 30 ? 'CRITICAL' : 'STABLE');
+      condition.classList.toggle('critical', s.health < 30);
+    }
   }
 
   private formatTime(sec: number): string {

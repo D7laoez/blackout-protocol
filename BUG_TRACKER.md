@@ -39,3 +39,9 @@ Status values: **FIXED**, **OPEN**, **ACCEPTED** (intentional limitation), **VER
 3. B-020 automated LOS-through-door test.
 4. B-013 full late-game balance and save migration replay.
 5. B-015 performance benchmark, then tune High preset if needed.
+| B-028 | High | World | A vertical cable conduit ran through the centre of the Security doorway | FIXED | Conduits skip corridor door gaps (x=20/40); screenshot verified clear opening |
+| B-029 | High | Campaign | Sleep did not restore battery/hunger; 30 nights became an unavoidable resource death | FIXED | Shelter sleep restores battery/hunger/oxygen to 100, +18 health |
+| B-030 | Medium | Campaign | Night 15/25 camera objectives auto-completed from cameras destroyed on earlier nights | FIXED | `n15a` requires 2, `n25b` requires 3 destroyed cameras; `autoComplete` honours objective count |
+| B-031 | VERIFY | Campaign | No full human 30-night playthrough after balance changes | OPEN | B-013 covers it; structural audit and Nights 1→3 passed |
+| B-032 | VERIFY | Assets | Warden model is an optimized CC0 werewolf (low-poly/stylized), not photoreal AAA | OPEN | Accepted art-direction trade-off; embedded meshopt model is ~695 KB |
+| B-033 | VERIFY | Performance | Headless 75 FPS sample is not RTX 4060 evidence | OPEN | Pending B-015 |

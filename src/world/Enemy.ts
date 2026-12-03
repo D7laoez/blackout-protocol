@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { Collider, SectorId } from '../types';
+import type { EnemyModelKind } from '../data/modelBank';
+import { createEnemyModel, type EnemyModelInstance } from './EnemyModel';
 
 export type EnemyState = 'patrol' | 'investigate' | 'search' | 'chase' | 'return' | 'stunned';
 
@@ -46,6 +48,8 @@ export class Enemy {
   private searchScanTimer = 0;
   private searchPointTimer = 0;
   private hearPause = 0;
+  private model: EnemyModelInstance | null = null;
+  readonly modelKind: EnemyModelKind;
   private body: THREE.Group;
   private armL: THREE.Group;
   private armR: THREE.Group;
@@ -60,9 +64,10 @@ export class Enemy {
   onStep: ((enemy: Enemy) => void) | null = null;
   onTelegraph: ((enemy: Enemy) => void) | null = null;
 
-  constructor(id: string, sector: SectorId, waypoints: Array<[number, number]>) {
+  constructor(id: string, sector: SectorId, waypoints: Array<[number, number]>, modelKind: EnemyModelKind = 'brute') {
     this.id = id;
     this.sector = sector;
+    this.modelKind = modelKind;
     this.waypoints = waypoints.map(([x, z]) => new THREE.Vector2(x, z));
     const dark = new THREE.MeshStandardMaterial({ color: 0x171b1d, roughness: 0.62, metalness: 0.55, emissive: 0x120704, emissiveIntensity: 0.5 });
     const plate = new THREE.MeshStandardMaterial({ color: 0x2a2c2b, roughness: 0.5, metalness: 0.6, emissive: 0x1a0a02, emissiveIntensity: 0.5 });
@@ -168,6 +173,16 @@ export class Enemy {
     this.setNearestWaypoint();
   }
 
+  /** Replaces the procedural body with an embedded GLB character when models are ready. */
+  attachModel(kind: EnemyModelKind = this.modelKind): void {
+    if (this.model) return;
+    const instance = createEnemyModel(kind);
+    if (!instance) return;
+    this.model = instance;
+    this.group.add(instance.root);
+    this.body.visible = false;
+  }
+
   private setNearestWaypoint(): void {
     let best = 0;
     let bd = Infinity;
@@ -229,7 +244,7 @@ export class Enemy {
 
     const playerDist = this.pos.distanceTo(target.pos);
     const los = this.hasLineOfSight(target.pos, colliders);
-    const closeSense = playerDist < 2.2 && los;
+    const closeSense = playerDist < (target.crouching ? 2.0 : 3.4) && los;
     const sees = closeSense || (playerDist < (target.crouching ? 11 : 17) && los && this.inFov(target.pos, target.crouching));
 
     if (this.state === 'stunned') {
@@ -457,6 +472,11 @@ export class Enemy {
   private lookAroundBase = new THREE.Vector3();
 
   private animate(dt: number): void {
+    if (this.model) {
+      this.model.update(dt, this.state, this.speed, this.attackWindup > 0);
+      this.group.position.set(this.pos.x, 0, this.pos.z);
+      return;
+    }
     this.walkPhase += dt * Math.max(1.2, this.speed * 1.8);
     const swing = Math.min(0.7, this.speed * 0.14);
     const s = Math.sin(this.walkPhase);

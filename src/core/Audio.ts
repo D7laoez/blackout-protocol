@@ -1,5 +1,7 @@
 /* Procedural audio engine — no external assets. All sounds synthesised with Web Audio. */
 
+import { AUDIO_BANK } from '../data/audioBank';
+
 export class AudioSystem {
   ctx: AudioContext | null = null;
   master: GainNode | null = null;
@@ -68,46 +70,23 @@ export class AudioSystem {
   private async loadSamples(): Promise<void> {
     if (this.samplesLoading || !this.ctx) return;
     this.samplesLoading = true;
-    const groups: Array<{ prefix: string; count: number }> = [
-      { prefix: 'footstep_concrete', count: 3 },
-      { prefix: 'footstep_tile', count: 2 },
-      { prefix: 'footstep_metal', count: 2 },
-      { prefix: 'footstep_generic', count: 3 }
-    ];
-    const one: Record<string, string> = {
-      door_open: 'door_open.ogg',
-      door_close: 'door_close.ogg',
-      door_creak: 'door_creak.ogg',
-      metal_click: 'metal_click.ogg',
-      metal_latch: 'metal_latch.ogg',
-      swing: 'swing.ogg',
-      hit: 'hit.ogg',
-      impact_heavy: 'impact_heavy.ogg',
-      pickup: 'pickup.ogg',
-      glass: 'glass.ogg'
-    };
     const jobs: Array<Promise<void>> = [];
-    for (const group of groups) {
-      for (let i = 1; i <= group.count; i++) {
-        jobs.push(this.loadOne(`${group.prefix}_${i}`, `assets/audio/kenney/${group.prefix}_${i}.ogg`));
-      }
-    }
-    for (const [key, file] of Object.entries(one)) {
-      jobs.push(this.loadOne(key, `assets/audio/kenney/${file}`));
+    for (const [key, base64] of Object.entries(AUDIO_BANK)) {
+      jobs.push(this.loadOne(key, base64));
     }
     await Promise.all(jobs);
     this.samplesLoading = false;
   }
 
-  private async loadOne(key: string, path: string): Promise<void> {
+  private async loadOne(key: string, base64: string): Promise<void> {
     const ctx = this.ctx;
     if (!ctx) return;
     try {
-      const res = await fetch(path);
-      if (!res.ok) return;
-      const data = await res.arrayBuffer();
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
       const buffer = await new Promise<AudioBuffer | null>((resolve) => {
-        ctx.decodeAudioData(data, (b) => resolve(b), () => resolve(null));
+        ctx.decodeAudioData(bytes.buffer, (b) => resolve(b), () => resolve(null));
       });
       if (buffer) this.samples.set(key, buffer);
     } catch {

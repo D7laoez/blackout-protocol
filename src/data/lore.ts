@@ -256,7 +256,7 @@ export const NIGHTS: NightDef[] = [
     { id: 'n14b', type: 'document', target: 'DOC_08', text: 'Read the core log' }
   ], ['security']),
   n(15, 'GHOST PROTOCOL', 'The Wardens are learning your routes. Doors you leave open are becoming invitations.', 'Close the doors behind you. I can hear them in the corridors when you don’t.', [
-    { id: 'n15a', type: 'camera', target: 'any', text: 'Blind another camera' },
+    { id: 'n15a', type: 'camera', target: 'any', count: 2, text: 'Blind another camera' },
     { id: 'n15b', type: 'survive', target: 'any', count: 90, text: 'Stay alive for 90 seconds in the dark' }
   ], ['corridor', 'security']),
   n(16, 'THE OTHER SIDE', 'The blast door in Bio has been scratched from the inside.', 'Do not open Bay 04’s blast door. Whatever is behind it has been trying to get out since before you woke up.', [
@@ -299,7 +299,7 @@ export const NIGHTS: NightDef[] = [
   ], ['power']),
   n(25, 'THE OFFER', 'ECHO wants to leave. It has offered you the surface.', 'It is lying. It has always been lying. You gave it the blackout because it promised the surface would live. There is no surface.', [
     { id: 'n25a', type: 'radio', target: 'any', text: 'Answer ECHO' },
-    { id: 'n25b', type: 'camera', target: 'any', text: 'Sabotage a camera to blind the Wardens' },
+    { id: 'n25b', type: 'camera', target: 'any', count: 3, text: 'Sabotage a camera to blind the Wardens' },
     { id: 'n25c', type: 'survive', target: 'any', count: 90, text: 'Survive 90 seconds' }
   ], ['deep', 'security']),
   n(26, 'THE KEY', 'Level C clearance is the only thing standing between you and the lift.', 'The card is in your pocket. The lift is in the Deep Level. The choice is yours.', [

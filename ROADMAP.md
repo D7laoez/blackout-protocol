@@ -1,6 +1,6 @@
 # ROADMAP
 
-## Now (this pass)
+## Now (Round 4 pass)
 
 - [x] Persist door/camera state in campaign saves with backward-compatible schema.
 - [x] Fix “collect N” softlocks via lifetime pickup counters.
@@ -12,12 +12,17 @@
 - [x] Arabic/English interface with RTL and translated objectives.
 - [x] Fix Night 30 decision objective.
 - [x] Production build after this pass (`npm run build`).
-- [ ] Push the update to `D7laoez/blackout-protocol`.
+- [x] Push the update to `D7laoez/blackout-protocol` (Round 4).
 
 ## Next (stability, no new architecture)
 
+- [x] Real rigged CC0 Warden model embedded (no runtime GLB fetch).
+- [x] Remove the cable conduit from the Security doorway.
+- [x] Restore battery/hunger on sleep so the 30-night resource curve is survivable.
+- [x] Require distinct cameras for Night 15/25 objectives.
+
 - [ ] Manual pointer-lock, audio and mobile gesture pass on real hardware.
-- [ ] Full 30-night playthrough with resource accounting; log any night that cannot be completed.
+- [ ] Full 30-night human playthrough with resource accounting; structural audit + real Nights 1→3 passed.
 - [ ] Automated AI test for attack-through-door and detection around corners.
 - [ ] Add a save-schema migration test (old v1 shape without optional fields).
 - [ ] Benchmark Low/Medium/High on the RTX 4060; record average frame time and GPU memory.

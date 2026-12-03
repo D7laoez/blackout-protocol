@@ -4,7 +4,7 @@ A first-person 3D survival / psychological thriller built for the browser with *
 
 You wake in **HALCYON-9**, an underground research facility after a global blackout. You have thirty nights, a flashlight, a failing power grid and a voice on Channel 3 that knows more than it should.
 
-No external models, textures or audio files are used — the facility, textures, props, interface and soundscape are generated at runtime.
+All runtime content is embedded in the bundle: facility geometry and UI are generated in code, while the animated Warden model, footsteps/impacts, and concrete roughness map are CC0 assets compiled into the game. Opening the game makes **no `.ogg`, `.glb`, `.jpg` or other asset requests**, so no download-manager window appears.
 
 ## Quick start
 
@@ -101,11 +101,11 @@ The target is 60 FPS on the specified desktop class; the UI and simulation are r
 - The six sectors are reused across the 30 nights. Objectives and enemy pressure escalate; level geometry does not grow.
 - Campaign saves now persist door open/locked state, broken cameras and lifetime pickup counts. Challenge and Endless runs are not checkpointed; settings are stored separately from campaign data.
 - Arabic UI is complete for the interface and objectives; story documents/radio prose are English-only in this build.
-- Audio uses a curated CC0 sample bank (20 OGG files, ~240 KB) plus procedural synthesis; the samples load asynchronously and fall back to synthesis if unavailable. The floor roughness map is a 1K CC0 Poly Haven JPEG (~783 KB).
+- Audio uses a curated CC0 sample bank (20 Kenney recordings) embedded as base64 plus procedural synthesis; the samples load asynchronously and fall back to synthesis if unavailable. The concrete roughness map is an embedded 512px CC0 Poly Haven JPEG. There are no runtime asset downloads.
 - The CCTV feed freezes the world while viewing (it is an interface, not a live second render target).
 - Mobile support is implemented and the layout is responsive, but pointer gestures were not physically tested on a phone. Touch controls must be enabled manually on desktop.
 - All ambience is synthesized; footsteps, doors and impacts are CC0 recordings layered under it. It is functional and reactive but not a mixed commercial soundtrack.
-- Procedural visuals reach a coherent industrial-horror look, not AAA photoreal fidelity. Most textures are 256px and generated in code; the floor roughness map is a 1K external CC0 image.
+- Procedural visuals reach a coherent industrial-horror look, not AAA photoreal fidelity. Most textures are 256px and generated in code; the floor roughness map is a 512px embedded CC0 image.
 - Interface is Arabic/English; story prose and documents are English-only in this build.
 - Save slots: one campaign slot plus local best-score records for challenges.
 
@@ -127,6 +127,9 @@ Project tracking:
 
 Design and engineering: procedural Three.js game built for this project.
 
-Footstep, door and impact sounds are CC0 recordings by [Kenney](https://kenney.nl/) (Impact Sounds and RPG Audio packs). See `public/assets/audio/ATTRIBUTION.md` for the exact files and licenses. All other audio, geometry, textures and UI are generated at runtime.
+- **Warden model:** rigged werewolf by [Grab3D](https://grab3d.com/), CC0 1.0, optimized to 512px WebP + meshopt and embedded in `src/data/modelBank.ts`.
+- **Footsteps, doors and impacts:** CC0 recordings by [Kenney](https://kenney.nl/) (Impact Sounds and RPG Audio packs), embedded in `src/data/audioBank.ts`.
+- **Concrete roughness:** CC0 `worn_concrete_floor` from [Poly Haven](https://polyhaven.com/), embedded in `src/data/textureBank.ts`.
+- All other audio, facility geometry, UI and procedural textures are generated at runtime.
 
 All facility names, characters and events are fictional.

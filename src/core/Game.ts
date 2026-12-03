@@ -17,6 +17,7 @@ import { saves, getBestScore, setBestScore } from './Save';
 import { Level } from '../world/Level';
 import { Player } from '../world/Player';
 import { Enemy } from '../world/Enemy';
+import { preloadEnemyModels } from '../world/EnemyModel';
 import { Inventory } from '../systems/Inventory';
 import { Survival } from '../systems/Survival';
 import { PowerSystem, MAX_POWERED } from '../systems/Power';
@@ -107,6 +108,9 @@ export class Game implements WorldHooks {
     this.player.flashlight.visible = false;
 
     this.level = new Level(this.scene, this);
+    void preloadEnemyModels().then(() => {
+      for (const enemy of this.enemies) enemy.attachModel();
+    });
     this.player.setInteractables(this.level.interactables.values());
 
     this.ui.bindTouchInput((root) => this.input.bindTouch(root));
@@ -1254,7 +1258,7 @@ export class Game implements WorldHooks {
       this.scene.remove(e.group);
       e.group.traverse((obj) => {
         const mesh = obj as THREE.Mesh;
-        if (mesh.isMesh) {
+        if (mesh.isMesh && !mesh.userData.modelAsset) {
           mesh.geometry?.dispose();
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           for (const m of mats) m?.dispose();
@@ -1298,7 +1302,8 @@ export class Game implements WorldHooks {
 
   private spawnEnemy(sector: SectorId, index: number): void {
     const route = this.level.patrols[sector] ?? this.level.patrols.corridor;
-    const enemy = new Enemy(`W-${String(index + 1).padStart(2, '0')}`, sector, route);
+    const kind = index % 2 === 0 ? 'brute' : 'stalker';
+    const enemy = new Enemy(`W-${String(index + 1).padStart(2, '0')}`, sector, route, kind);
     const start = route[index % route.length];
     const x = start[0] + (Math.random() - 0.5) * 1.2;
     const z = start[1] + (Math.random() - 0.5) * 1.2;
@@ -1330,6 +1335,7 @@ export class Game implements WorldHooks {
       if (!this.survival.alive) this.die();
     };
     this.scene.add(enemy.group);
+    enemy.attachModel(kind);
     this.enemies.push(enemy);
   }
 

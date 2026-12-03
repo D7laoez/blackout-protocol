@@ -1222,6 +1222,8 @@ export class Level {
     this.propPipes(-5, 2.55, 49, 2.55, [2.45, 2.7, 2.92], 0.07);
     this.propPipes(-5, -2.55, 49, -2.55, [2.6, 2.85], 0.06);
     for (let x = 2; x < 50; x += 6) {
+      // keep vertical conduits out of the corridor door openings (x=20 security, x=40 power/deep)
+      if (Math.abs(x - 20) < 1.4 || Math.abs(x - 40) < 1.4) continue;
       this.box(0.22, WALL_H - 0.5, 0.08, this.mats.trim, x, (WALL_H - 0.5) / 2, -2.83, 0, false, false);
       if (x % 12 === 2) {
         this.box(0.34, 0.46, 0.16, this.mats.metalDark, x, 1.9, -2.78, 0, false, false);

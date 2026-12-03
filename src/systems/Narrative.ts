@@ -113,7 +113,7 @@ export class Narrative {
         o.done = true;
         o.progress = 1;
       }
-      if (o.type === 'camera' && o.target === 'any' && ctx.memoryCameras >= 1) {
+      if (o.type === 'camera' && o.target === 'any' && ctx.memoryCameras >= (o.count ?? 1)) {
         o.done = true;
         o.progress = 1;
       }

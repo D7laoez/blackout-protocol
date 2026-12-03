@@ -31,6 +31,8 @@ const AR: Record<string, string> = {
   'STARVING': 'يتضور',
   'ALERT': 'إنذار',
   'QUIET': 'هادئ',
+  'STABLE': 'مستقر',
+  'CRITICAL': 'حرج',
   'CHANNEL 3': 'القناة 3',
   'SCORE': 'النقاط',
   'WASD MOVE · E USE · F LIGHT · G DECOY · H MEDKIT · O FILTER · I INV · Q DOCS · M MAP · ESC PAUSE': 'WASD حركة · E استخدام · F مصباح · G طُعم · H إسعاف · O فلتر · I حقيبة · Q وثائق · M خريطة · ESC إيقاف',

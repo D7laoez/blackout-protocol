@@ -86,3 +86,38 @@ Scope: continue the existing BLACKOUT PROTOCOL project (no rewrite, no engine ch
 - No files were removed; no save version bump. Existing local saves remain loadable and are upgraded on the next save.
 - The game remains a single-campaign-slot design. Challenge/endless state is intentionally not checkpointed.
 - All test work was headless; no desktop windows were opened.
+
+---
+
+## Round 4 — advanced validation, world polish and final campaign pass (2026-12-03)
+
+### Changed
+
+1. **Real rigged Warden model** — replaced the blocky placeholder with a CC0 Grab3D werewolf (14.3 MB source). Optimized with gltf-transform to 695 KB (5% triangles, 512px WebP, meshopt) and embedded as base64 in `src/data/modelBank.ts`; `EnemyModel.ts` sets the meshopt decoder, clones the skinned rig, cross-fades walk/run, and tints the `stalker` variant darker. No `.glb` request is made at runtime.
+2. **Doorway obstruction** — the vertical cable-conduit loop at x=2..44 crossed the Security doorway at x=20. Conduits now skip any corridor door gap (x=20/40). Verified visually.
+3. **Balance / campaign softlock** — shelter sleep now recharges the flashlight battery, hunger and oxygen to 100 and restores 18 health. With only three batteries and one starting ration, the previous values made a 30-night run impossible without idling at the charger.
+4. **Camera objectives** — Night 15 now requires two destroyed cameras and Night 25 three; `Narrative.autoComplete` checks the objective count instead of completing from a single earlier camera.
+5. **Close-range awareness** — Warden notices a standing player within 3.4 m (2.0 m crouched) even when the patrol cone has turned away. This removes the “stood at 3 m and was ignored” failure while keeping the 17 m sight cone fair.
+6. **Embedded concrete roughness** — the Poly Haven roughness JPEG was resized to 512px (23 KB) and embedded via `src/data/textureBank.ts`. Combined with the embedded Kenney audio bank, opening the game issues **zero** runtime `.ogg/.glb/.jpg` requests.
+7. **Assets source separation** — development GLBs/audio/texture sources are kept in `assets-source/` and ignored by git; only the optimized embedded data ships in the repository.
+
+### Verified (headless Chrome, production build)
+
+- All 30 night definitions import and load; all objective targets resolve; story enemy count 0→6.
+- Deterministic real-interaction chain Nights 1→14 with Wardens disabled (read, pickup, keycard doors, 0451 keypad, power, radio, cameras, sleep); Night 15 camera-count check.
+- Night 17 fuel objective completes from two real pickups; lifetime counter survives consumption.
+- Night 30 `decision` objective completes from the reactor interaction; elevator ending enters `state:ending`.
+- Warden: 3 m LOS → chase → one telegraph/one attack in 3 s; behind-wall → search → return, no stuck search.
+- Save/reload: `door:medical` open and `CAM_01` broken persisted across a full page reload.
+- Production requests: no `.ogg`, `.glb`, `.jpg`, `.png` or `.webp` files; 20 audio samples decoded; both enemy model kinds present.
+- Headless render sample: 75.3 FPS at 762×428, 175,664 triangles, 1,112 draw calls. Not an RTX 4060 result.
+
+### Build
+
+- `npx tsc --noEmit` clean.
+- `npm run build` succeeded: `dist/assets/index-CBtJcpJO.js` 2,120.94 kB (1,009.02 kB gzip); CSS 26.96 kB.
+- Production preview at `127.0.0.1:4173` boots to the menu and starts Night 4 with the Warden model.
+
+### Not verified
+
+Full 30-night human playthrough, real pointer lock, audio on speakers, mobile touch gestures, and RTX 4060 frame time remain open (B-011, B-012, B-013, B-014, B-015).

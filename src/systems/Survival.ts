@@ -137,7 +137,11 @@ export class Survival {
     this.fatigue = 100;
     this.stamina = 100;
     this.health = Math.min(100, this.health + 18);
-    this.hunger = Math.max(0, this.hunger - 12);
+    // The shelter bunk has a charger and a ration locker: each night is a real
+    // checkpoint, otherwise the 30-night campaign softlocks on battery/hunger.
+    this.battery = 100;
+    this.hunger = 100;
+    this.oxygen = 100;
   }
 
   lowHealth(): boolean {

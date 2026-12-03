@@ -212,6 +212,8 @@ canvas#game { position: absolute; inset: 0; width: 100%; height: 100%; display: 
   transition: opacity 0.25s ease;
 }
 #damage-vignette.critical { opacity: 0.22; animation: criticalPulse 2.2s ease-in-out infinite; }
+#status-condition.critical { color: var(--danger); font-weight: 700; letter-spacing: 0.16em; }
+#status-condition.critical::before { content: '! '; }
 #damage-vignette.hit { opacity: 1; transition: opacity 0.05s; }
 @keyframes criticalPulse { 0%, 100% { opacity: 0.12; } 50% { opacity: 0.3; } }
 body.alarm #vignette { background: radial-gradient(ellipse at center, transparent 40%, rgba(90, 0, 0, 0.35) 100%), repeating-linear-gradient(0deg, rgba(255, 0, 0, 0.05) 0 2px, transparent 2px 4px); }

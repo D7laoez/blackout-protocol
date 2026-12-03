@@ -30,7 +30,7 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 | 18 | Damage balance | Individual hits should not burst-kill | Open-room chase: two hits took HP 100 → 68 in 5 s (≈16 per hit); invulnerability + 2.2 s cooldown held | PASS |
 | 19 | Keycard door | Level B card unlocks Deep Level | `keycardB` added → `door:deep` became `open:true, locked:false` | PASS |
 | 20 | Keypad / hidden room | Wrong code denied; 0451 unlocks | Keypad opened; `0000` → `ACCESS DENIED`, `0451` → door open, `hiddenRoomFound:true` | PASS |
-| 21 | 30-night progression | Nights 1→30 with correct objectives | Automated forced-completion run reached Night 30; objective set `n30a` correct | PASS (structure) |
+| 21 | 30-night progression | Nights 1→30 with correct objectives | Static audit of all 30 definitions + sequential real nights 1→3; no forced objective flags. Full manual playthrough remains open (B-013). | PASS (structure) / full manual open |
 | 22 | Ending gates | Containment needs trust; Ascent needs C+deep; Truth needs C+deep+evidence+hidden | No-trust reactor denied; after trust/C/deep/docs all three available; containment and truth endings triggered | PASS |
 | 23 | Challenge success | Cold Start completes, score, best saved | "SCENARIO COMPLETE", score 1954, best 1956, `state:paused` | PASS |
 | 24 | Challenge failure | Ghost Wing alarm fails run | `SCENARIO FAILED`, `runEnded:true` | PASS |
@@ -137,3 +137,27 @@ The tests below were run against the running game (dev server `127.0.0.1:5173`) 
 - [x] Graphics presets, resolution scale, shadows, FOV, subtitles
 - [x] Production build and deployment instructions
 - [x] QA report and known limitations
+
+## Round 4 verification (2026-12-03)
+
+| Area | Evidence / result |
+|---|---|
+| 30-night definitions | Imported all 30 `NIGHTS` at runtime. Every objective target resolves to an existing document, interactable, item, camera, sector or synthetic event. `keycardB` is inside `loot:security-keycard`; all other collect targets have world sources. No missing targets. |
+| Sequential load / transitions | All 30 nights loaded without console errors; objective counts 1–3, story enemies 0→6. A deterministic interaction chain completed Nights 1→14 (real documents, pickups, keypads, doors, power, radio, cameras and sleep) with Wardens disabled for repeatability; Night 15 verified the 2-camera requirement. Survive timers were advanced through the narrative clock, not by setting `done`. |
+| Night 17 fuel | Two real fuel pickups completed `n17b` from the lifetime counter; consuming fuel does not regress it. |
+| Night 30 decision | `reactor` interaction set `n30a.done=true`; elevator ending reached `state:ending`. |
+| Warden AI | Close (3 m) LOS detection → `chase`, exactly one telegraph and one attack in 3 s; player moved behind a wall → `search`; after search timeout → `return`, no stuck state. Close awareness widened to 3.4 m (2.0 m crouched). |
+| Door geometry | Security doorway screenshot showed the white panel, side frame and clear opening after the x=20 vertical cable conduit was excluded from door gaps. |
+| Save/load | Night 17 save → full page reload → CONTINUE: `door:medical open:true`, `CAM_01 broken:true`, night 17 restored. |
+| Runtime asset requests | Production page: **0** requests matching `.ogg/.glb/.gltf/.jpg/.jpeg/.png/.webp`. 20 embedded audio samples decoded; Warden model present on both enemy kinds. |
+| Balance | Sleep now restores battery, hunger and oxygen to 100 and +18 health. Without this, the 30-night campaign ran out of battery/hunger with only 3 batteries and the starting ration. Camera objectives n15a/n25b now require 2/3 destroyed cameras instead of auto-completing from one. |
+| Build | `npx tsc --noEmit` clean; `npm run build` succeeded; `dist/assets/index-CBtJcpJO.js` 2,120.94 kB (1,009.02 kB gzip), CSS 26.96 kB. |
+| Performance sample | Headless software WebGL, 762×428, night scene: **75.3 FPS**, 175,664 triangles, 1,112 draw calls. This is not an RTX 4060 measurement and must not be quoted as one. |
+
+### Still not verified
+
+- A full human 30-night playthrough; the structural audit and real Nights 1→3 do not replace it (B-013).
+- Pointer lock on desktop Chrome/Edge/Firefox; audio mix on real speakers/headphones; touch gestures on a phone.
+- RTX 4060 frame time, GPU memory, Low/Medium/High differences.
+- Arabic story documents/radio prose (interface is Arabic).
+- Full keyboard remapping (not implemented; accessibility scope).

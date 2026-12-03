@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { SectorId } from '../types';
+import { FLOOR_ROUGHNESS_DATA } from '../data/textureBank';
 
 function seeded(seed: number): () => number {
   let a = seed >>> 0;
@@ -296,7 +297,7 @@ export class Materials {
     const hazardTex = toTexture(hazardCanvas(), 3, 1);
     const screenTex = toTexture(screenCanvas());
     const grateTex = toTexture(grateCanvas());
-    const floorRoughness = new THREE.TextureLoader().load('assets/textures/worn_concrete_rough_1k.jpg');
+    const floorRoughness = new THREE.TextureLoader().load(FLOOR_ROUGHNESS_DATA);
     floorRoughness.wrapS = THREE.RepeatWrapping;
     floorRoughness.wrapT = THREE.RepeatWrapping;
     floorRoughness.colorSpace = THREE.NoColorSpace;
